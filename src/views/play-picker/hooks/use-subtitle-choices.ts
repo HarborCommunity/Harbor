@@ -47,6 +47,8 @@ export function useSubtitleChoices(src: PlayerSrc) {
     setLoading(true);
     setError(false);
     setResults(null);
+    // A guessed id could bring the subtitles of another title.
+    const known = src.imdbIdVerified === false ? undefined : src.imdbId;
     void (async () => {
       let addons: Addon[] = [];
       try {
@@ -58,7 +60,7 @@ export function useSubtitleChoices(src: PlayerSrc) {
       const candidateIds = buildStreamIds(
         src.meta.id,
         src.episode,
-        src.imdbId ?? null,
+        known ?? null,
         src.meta.behaviorHints?.defaultVideoId ?? null,
       );
       const animeIds = candidateIds.some((i) => i.startsWith("kitsu:") || i.startsWith("mal:"));
@@ -70,13 +72,13 @@ export function useSubtitleChoices(src: PlayerSrc) {
         const coords = await resolveAnimeSearchCoords({
           isAnime: isAnimeSrc(src),
           metaId: src.meta.id,
-          imdbId: src.imdbId ?? (src.meta.id?.startsWith("tt") ? src.meta.id : undefined),
+          imdbId: known ?? (src.meta.id?.startsWith("tt") ? src.meta.id : undefined),
           imdbVerified: src.imdbIdVerified === true || !!src.meta.id?.startsWith("tt"),
           episode: src.episode,
         });
         const r = await searchSubtitles(
           {
-            imdbId: src.imdbId ?? (src.meta.id?.startsWith("tt") ? src.meta.id : undefined),
+            imdbId: known ?? (src.meta.id?.startsWith("tt") ? src.meta.id : undefined),
             stremioId: src.meta.id,
             candidateIds,
             title: src.meta.name,

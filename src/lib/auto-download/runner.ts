@@ -161,6 +161,7 @@ async function processSeries(
 
   let attempted = 0;
   let found = 0;
+  let isHeldBack = false;
   let saved = 0;
   await Promise.all(
     eps.map((ep) =>
@@ -178,6 +179,7 @@ async function processSeries(
           debrids: ctx.debrids,
           addons: ctx.addons,
           signal,
+          onHeldBack: () => (isHeldBack = true),
         });
         if (hit) found += 1;
         if (!hit || signal.aborted || gen !== runGen) return;
@@ -209,7 +211,13 @@ async function processSeries(
   if (signal.aborted || gen !== runGen) return;
   updateAutoDownload(series.id, {
     waiting: saved < attempted,
-    ...(attempted > 0 && found === 0 ? { lastError: "no sources found" } : {}),
+    ...(attempted > 0 && found === 0
+      ? {
+          lastError: isHeldBack
+            ? "Sources were found, but none that Harbor downloads without asking."
+            : "No sources found",
+        }
+      : {}),
   });
 }
 

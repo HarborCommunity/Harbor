@@ -84,6 +84,8 @@ export type Stream = {
   addonRanked?: boolean;
   addonPriority?: number;
   addonReturnIdx?: number;
+  /** Only the IMDb id that stands in for the title's own id brought this one. */
+  imdbByTitle?: boolean;
   contributors?: Array<{ id: string; name: string }>;
 };
 

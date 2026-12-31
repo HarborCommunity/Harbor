@@ -104,6 +104,25 @@ function applyAnimeEpisodeFilter(
   };
 }
 
+/** Where an IMDb id stands in for the title's own id, only the streams it brought are judged. */
+function judgeStandIns(
+  parsed: ParsedStream[],
+  input: PipelineInput,
+): { parsed: ParsedStream[]; trust: TrustOptions; dropped: Rejection[] } {
+  const trust = input.trust ?? {};
+  if (!input.request.imdbByTitle) return { parsed, trust, dropped: [] };
+  const { rejected } = applyTrust(
+    parsed.filter((s) => s.imdbByTitle),
+    trust,
+  );
+  const out = new Set(rejected.map((r) => r.stream));
+  return {
+    parsed: parsed.filter((s) => !out.has(s)),
+    trust: { ...trust, disabled: true },
+    dropped: rejected,
+  };
+}
+
 export type PipelineInput = {
   request: StreamRequest;
   query: LibraryQuery;
@@ -238,7 +257,9 @@ export async function runPipeline(
     }
     const { kept: parsed, extraRejected } = applyAnimeEpisodeFilter(pre, input);
     applyDebridFlags(parsed);
-    const { keep, rejected } = applyTrust(parsed, input.trust ?? {});
+    const judged = judgeStandIns(parsed, input);
+    const { keep, rejected } = applyTrust(judged.parsed, judged.trust);
+    rejected.push(...judged.dropped);
     const corpus = computeCorpusStats(keep, input.score);
     const scored = keep.map((s) => scoreStream(s, input.score, corpus));
     const picker = rankAndPick(
@@ -310,7 +331,8 @@ export async function runPipeline(
     latestAddonProgress = progress;
     // Pending requests are visible immediately. Settlement must travel with a
     // processed candidate snapshot, never ahead of asynchronous parsing.
-    if (progress.settledAddonIds.length === 0) onAddonProgress?.(progress);
+    const pending = progress.settled === 0 && progress.settledAddonIds.length === 0;
+    if (pending) onAddonProgress?.(progress);
     else emitPartialNow();
   };
 
@@ -413,8 +435,10 @@ export async function runPipeline(
     }
   }
 
-  const core = await runCorePipeline(parsed, input.trust ?? {}, input.score);
+  const judged = judgeStandIns(parsed, input);
+  const core = await runCorePipeline(judged.parsed, judged.trust, input.score);
   if (core) {
+    core.rejected.push(...judged.dropped);
     if (core.rejected.length > 0) {
       const byReason = new Map<string, number>();
       for (const r of core.rejected) {
@@ -436,7 +460,8 @@ export async function runPipeline(
       addonErrors: addonErrors.length > 0 ? addonErrors : undefined,
     };
   }
-  const { keep, rejected } = applyTrust(parsed, input.trust ?? {});
+  const { keep, rejected } = applyTrust(judged.parsed, judged.trust);
+  rejected.push(...judged.dropped);
   if (rejected.length > 0) {
     const byReason = new Map<string, number>();
     for (const r of rejected) {
@@ -508,7 +533,10 @@ function mergeAndDedupe(library: Stream[], addons: Stream[]): Stream[] {
     const prior = seen.get(key);
     if (!prior) {
       seen.set(key, { ...s, contributors: [{ id: s.addonId, name: s.addonName }] });
-    } else if (s.sources?.length) {
+      continue;
+    }
+    if (!s.imdbByTitle) delete prior.imdbByTitle;
+    if (s.sources?.length) {
       prior.sources = [...new Set([...(prior.sources ?? []), ...s.sources])];
     }
   }

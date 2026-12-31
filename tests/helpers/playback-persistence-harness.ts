@@ -102,6 +102,7 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
     trackEvent: noop,
     isExternalPlaylistId: () => false,
     clearLocalCw: noop,
+    originOf: (title: any) => title.addonOrigin && { addonOrigin: title.addonOrigin },
     localCwEntry: () => null,
     saveLocalCw: (v: any, owner: any) => {
       localCw.push(v);

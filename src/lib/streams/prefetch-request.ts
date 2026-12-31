@@ -5,10 +5,18 @@ type Entry<T> = {
   prefetch: boolean;
   expires: number;
   settled: boolean;
+  value?: T;
+  /** What each of those who wait for the answer can use. */
+  usable: Array<(value: T) => boolean>;
 };
 
 const entries = new Map<string, Entry<unknown>>();
 const TTL_MS = 90_000;
+// Enough for a title that many addons are asked for early under two ids.
+const MAX_ENTRIES = 64;
+
+/** The reason to cancel with when nobody will take the answer over: the request then stops at once. */
+export const NOT_NEEDED = new DOMException("Not needed any more", "AbortError");
 
 export function clearPrefetchedRequests(): void {
   for (const entry of entries.values()) entry.controller.abort();
@@ -27,16 +35,25 @@ export async function prefetchRequest<T>(
   let entry = entries.get(key) as Entry<T> | undefined;
   if (
     entry &&
-    (entry.controller.signal.aborted || (entry.settled && entry.expires <= Date.now()))
+    (entry.controller.signal.aborted ||
+      (entry.settled && (entry.expires <= Date.now() || (prefetch && !usable(entry.value as T)))))
   ) {
     entries.delete(key);
     entry = undefined;
   }
   if (!entry) {
     const controller = new AbortController();
-    entry = { controller, users: 0, prefetch, expires: 0, settled: false, promise: null! };
+    entry = {
+      controller,
+      users: 0,
+      prefetch,
+      expires: 0,
+      settled: false,
+      usable: [],
+      promise: null!,
+    };
     const current = entry;
-    entries.set(key, current);
+    entries.set(key, current as Entry<unknown>);
     current.promise = Promise.resolve()
       .then(() => {
         controller.signal.throwIfAborted();
@@ -45,8 +62,10 @@ export async function prefetchRequest<T>(
       .then(
         (value) => {
           current.settled = true;
+          current.value = value;
           current.expires = Date.now() + TTL_MS;
-          if (!current.prefetch || controller.signal.aborted || !usable(value)) {
+          const wanted = current.usable.some((fits) => fits(value));
+          if (!current.prefetch || controller.signal.aborted || !wanted) {
             if (entries.get(key) === current) entries.delete(key);
           }
           return value;
@@ -58,11 +77,13 @@ export async function prefetchRequest<T>(
       );
     // Bound completed prefetch entries even when no foreground picker consumes them.
     for (const [oldKey, old] of entries) {
-      if (old.settled && (old.expires <= Date.now() || entries.size > 16)) entries.delete(oldKey);
+      if (old.settled && (old.expires <= Date.now() || entries.size > MAX_ENTRIES))
+        entries.delete(oldKey);
     }
   }
   const current = entry;
   current.users++;
+  if (!current.settled) current.usable.push(usable);
   let onAbort: () => void = () => {};
   try {
     return await Promise.race([
@@ -77,13 +98,15 @@ export async function prefetchRequest<T>(
     current.users--;
     if (!prefetch && current.settled && entries.get(key) === current) entries.delete(key);
     if (!current.settled && current.users === 0) {
-      // Allow the next picker to adopt a request during player teardown.
-      setTimeout(() => {
+      const stop = () => {
         if (!current.settled && current.users === 0) {
           current.controller.abort();
           if (entries.get(key) === current) entries.delete(key);
         }
-      }, 1000);
+      };
+      // Allow the next picker to adopt a request during player teardown.
+      if (signal.reason === NOT_NEEDED) stop();
+      else setTimeout(stop, 1000);
     }
   }
 }

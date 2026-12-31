@@ -41,6 +41,16 @@ test("catalog-origin keeps a provider's exact video ID when provided", () => {
   );
 });
 
+test("catalog-origin anime episodes keep the entry's own numbering", () => {
+  const episode = { season: 1, episode: 3 };
+  const ids = buildStreamIds("kitsu:41493", episode, null);
+  assert.equal(catalogEpisodeStreamId("kitsu:41493", episode, ids), "kitsu:41493:3");
+  assert.equal(
+    catalogEpisodeStreamId("kitsu:41493", { season: 4, episode: 9 }, ["kitsu:48661:9", "tt9:4:9"]),
+    "kitsu:48661:9",
+  );
+});
+
 test("an already-bare TMDB id is not duplicated", () => {
   assert.deepEqual(buildStreamIds("tmdb:789", undefined, null), ["tmdb:789"]);
 });

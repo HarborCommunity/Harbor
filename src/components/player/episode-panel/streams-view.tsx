@@ -16,6 +16,8 @@ import { useAnimeAltTitles } from "@/views/play-picker/use-anime-alt-titles";
 import { useImdbId } from "@/views/play-picker/use-imdb-id";
 import { usePipelineResult } from "@/views/play-picker/use-pipeline-result";
 import { useStreamIds } from "@/views/play-picker/use-stream-ids";
+import { FoundByNameNote } from "@/views/play-picker/found-by-name-note";
+import { shownByName } from "@/lib/streams/title-imdb-lookup";
 import { useT } from "@/lib/i18n";
 import { AddonGroup } from "./addon-group";
 
@@ -41,15 +43,16 @@ export function StreamsView({
   const { settings } = useSettings();
   const debrids = useDebridClients();
   const { addons } = useAddons(authKey, settings);
-  const resolvedImdb = useImdbId(meta, settings.tmdbKey);
+  const resolvedImdb = useImdbId(meta, settings.tmdbKey, { addons, episode });
   const imdbId = resolvedImdb.id;
-  const streamIds = useStreamIds(meta, episode, imdbId);
+  const streamIds = useStreamIds(meta, episode, imdbId, resolvedImdb.pending);
   const animeTitles = useAnimeAltTitles(meta);
   const { result, loading, pipelineDone } = usePipelineResult({
     meta,
     episode,
     imdbId,
     imdbIdVerified: resolvedImdb.verified,
+    lookingUp: resolvedImdb.pending,
     streamIds,
     addons,
     debrids,
@@ -172,6 +175,11 @@ export function StreamsView({
                 </span>
               )}
             </div>
+            {shownByName(meta, result?.picker.all ?? []) && (
+              <div className="mb-3">
+                <FoundByNameNote />
+              </div>
+            )}
             <div className="flex flex-col gap-3">
               {groups.map((g, idx) => (
                 <AddonGroup

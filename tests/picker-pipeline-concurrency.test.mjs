@@ -52,6 +52,23 @@ test("addon settlement cannot overtake asynchronous candidate processing", async
   await h.result;
 });
 
+test("one of an addon's two answers cannot overtake its streams either", async () => {
+  const h = harness({ anime: true, deferredParse: true });
+  h.batch(["own-source"]);
+  h.settle({ queriedAddonIds: ["fixture"], settledAddonIds: [], ownPending: false });
+  await drain();
+  assert.equal(h.progress.length, 0);
+  for (const parse of h.parses) parse.resolve();
+  await drain();
+  assert.deepEqual(h.progress.at(-1)?.candidates, ["own-source"]);
+  h.controller.abort();
+  h.listings.resolve([]);
+  h.finish(["own-source"]);
+  await drain();
+  for (const parse of h.parses) parse.resolve();
+  await h.result;
+});
+
 function harness({ anime = false, deferredParse = false, preferredAddonId = null } = {}) {
   const addons = deferred(),
     listings = deferred(),
@@ -153,12 +170,13 @@ function harness({ anime = false, deferredParse = false, preferredAddonId = null
     parses,
     partials,
     progress,
-    settle: () =>
+    settle: (over = {}) =>
       onSettlement({
         settled: 1,
         total: 2,
         queriedAddonIds: ["fixture", "slow"],
         settledAddonIds: ["fixture"],
+        ...over,
       }),
     timers,
     result,

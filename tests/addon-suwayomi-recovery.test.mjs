@@ -1,4 +1,5 @@
 import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
+import * as idPrefixes from "../src/lib/addon-id-prefixes.ts";
 import * as addonUrl from "../src/lib/addon-url.ts";
 import * as issues from "../src/lib/addon-issues.ts";
 import { streamKey } from "../src/lib/streams/identity.ts";
@@ -17,6 +18,7 @@ function load(file, dependencies, globals = {}) {
   const module = { exports: {} };
   new Function("require", "module", "exports", ...Object.keys(globals), compiled)(
     (id) => {
+      if (id === "@/lib/addon-id-prefixes") return idPrefixes;
       if (id === "@/lib/addon-url") return addonUrl;
       if (id === "@/lib/addon-issues") return issues;
       if (id.endsWith("/addons-store/adult-filter")) return adultFilter;

@@ -170,8 +170,8 @@ const settingsRefinements: Record<string, string> = {
     "Choose which videos use motion smoothing. Restart playback to apply.",
   "Choose your home layout, previews, and language for titles.":
     "Choose your home layout, previews, and language for titles.",
-  "Cinemeta supplies titles and descriptions. Turn it off when an installed metadata addon supplies them instead.":
-    "Cinemeta supplies titles and descriptions. Turn it off when an installed metadata addon supplies them instead.",
+  "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.":
+    "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.",
   "Claim your @handle, share your themes, and make a profile of your own.":
     "Claim your @handle, share your themes, and make a profile of your own.",
   "Clear code": "Clear code",

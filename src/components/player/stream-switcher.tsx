@@ -15,6 +15,7 @@ import { hasCachedMarker } from "@/lib/streams/cached";
 import { filterStreamsByMode } from "@/lib/streams/mode";
 import { isFilterEmpty, matchesCustomFilter } from "@/lib/streams/custom-filters";
 import { sortStreams } from "@/lib/streams/source-sort";
+import { shownByName } from "@/lib/streams/title-imdb-lookup";
 import type { SourceDescriptor } from "@/lib/together/protocol";
 import { buildMatchScores, matchBadge } from "@/lib/together/source-match";
 import { addonInstanceKey, buildAddonOptions } from "@/views/play-picker/picker-utils";
@@ -30,6 +31,7 @@ import { isMobilePhoneLayout } from "@/lib/platform";
 import { useT } from "@/lib/i18n";
 import { useActiveKid } from "@/lib/profiles";
 import { FiltersMenu, type SwitcherFilters } from "./stream-switcher/filters-menu";
+import { FoundByNameNote } from "@/views/play-picker/found-by-name-note";
 import { sourceGroup } from "@/views/play-picker/quality-filter";
 import { KidsStreamSwitcher } from "./stream-switcher/kids-switcher";
 import { normalizeLangCode, streamMatchesLangs } from "./stream-switcher/lang-utils";
@@ -68,6 +70,7 @@ export function StreamSwitcher({
   episode,
   imdbId,
   imdbIdVerified = false,
+  imdbIdGuessed = false,
   hostSource,
 }: {
   open: boolean;
@@ -83,6 +86,8 @@ export function StreamSwitcher({
   episode?: PlayEpisode;
   imdbId?: string | null;
   imdbIdVerified?: boolean;
+  /** Not the same as unverified: a source saved without the mark is no guess. */
+  imdbIdGuessed?: boolean;
   hostSource?: SourceDescriptor | null;
 }) {
   const t = useT();
@@ -128,6 +133,7 @@ export function StreamSwitcher({
     episode,
     imdbId: imdbId ?? null,
     imdbIdVerified,
+    imdbIdGuessed,
     active: open,
   });
 
@@ -426,6 +432,7 @@ export function StreamSwitcher({
     showFlagged: showFiltered,
     setShowFlagged: setShowFiltered,
   };
+  const foundByName = shownByName(meta, list);
   void cache?.meta.name;
   void cache?.episode;
 
@@ -435,6 +442,7 @@ export function StreamSwitcher({
     return (
       <KidsStreamSwitcher
         list={list}
+        meta={meta}
         onPick={onPick}
         onClose={onClose}
         resolvingKey={resolvingKey}
@@ -497,6 +505,11 @@ export function StreamSwitcher({
         </header>
 
         {hostSource && <HostSourceBanner source={hostSource} compact />}
+        {foundByName && (
+          <div className="px-6 pt-4 max-sm:px-4">
+            <FoundByNameNote />
+          </div>
+        )}
 
         {!cache || list.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 py-12 text-center">

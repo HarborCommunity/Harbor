@@ -41,6 +41,38 @@ export type HomeServerMatches = {
 
 const NO_MATCHES: HomeServerMatches = { connections: [], items: [], copies: [] };
 
+const itemKey = (item: { connectionId?: string; id?: string }) =>
+  JSON.stringify([item.connectionId, item.id]);
+
+/** What home servers have of a title, with the copies marked that only its IMDb id led to. */
+export function serverCopiesOf(
+  indexed: MediaServerItem[],
+  connections: MediaServerConnection[],
+  of: {
+    metaId: string;
+    imdbId?: string | null;
+    series: boolean;
+    season?: number;
+    episode?: number;
+  },
+): Pick<HomeServerMatches, "items" | "copies"> {
+  const matching = (imdbId?: string | null) =>
+    matchingServerItems(
+      indexed,
+      mediaServerIdentityFor(of.metaId, imdbId),
+      of.series ? "series" : "movie",
+      of.season,
+      of.episode,
+    );
+  const known = new Set((of.imdbId ? matching() : []).map(itemKey));
+  const items = matching(of.imdbId);
+  const copies = serverPlayableCopies(items, connections).map((copy) => {
+    const isKnown = known.has(itemKey({ connectionId: copy.connectionId, id: copy.itemId }));
+    return !of.imdbId || isKnown ? copy : { ...copy, byImdbOnly: true };
+  });
+  return { items, copies };
+}
+
 export async function findHomeServerMatches(args: {
   metaId: string;
   imdbId?: string | null;
@@ -75,9 +107,14 @@ export async function findHomeServerMatches(args: {
     args.timeoutMs,
   );
   const scoped = indexed.filter((item) => enabledIds.has(item.connectionId));
-  const kind = args.series || args.episode ? "series" : "movie";
-  const items = matchingServerItems(scoped, identity, kind, lookupSeason, lookupEpisode);
-  return { connections, items, copies: serverPlayableCopies(items, connections) };
+  const found = serverCopiesOf(scoped, connections, {
+    metaId: args.metaId,
+    imdbId: args.imdbId,
+    series: !!(args.series || args.episode),
+    season: lookupSeason,
+    episode: lookupEpisode,
+  });
+  return { connections, ...found };
 }
 
 export function connectionStillCurrent(expected: MediaServerConnection): boolean {
@@ -103,6 +140,7 @@ export function homeServerCopyTarget(matches: HomeServerMatches, copy: PlayableC
 export async function createHomeServerSrcForCopy(args: {
   meta: Meta;
   imdbId?: string | null;
+  imdbIdVerified?: boolean;
   episode?: PlayEpisode;
   matches: HomeServerMatches;
   copy: PlayableCopy;
@@ -131,6 +169,7 @@ export async function createHomeServerSrcForCopy(args: {
       const source = await createMediaServerPlayerSrc({
         meta: args.meta,
         imdbId: args.imdbId ?? undefined,
+        imdbIdVerified: args.imdbIdVerified,
         episode: args.episode,
         connection: target.connection,
         item: target.item,
@@ -187,6 +226,7 @@ export async function prepareHomeServerSrc(
       const prepared = await createMediaServerPlayerSrc({
         meta: src.meta,
         imdbId: src.imdbId,
+        imdbIdVerified: src.imdbIdVerified,
         episode: src.episode,
         connection,
         item,

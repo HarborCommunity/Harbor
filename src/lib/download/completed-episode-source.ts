@@ -13,7 +13,12 @@ type DownloadLookup = (
 export async function completedEpisodeSource(
   meta: Meta,
   episode: PlayEpisode,
-  opts?: { imdbId?: string | null; isAnime?: boolean; startFromZero?: boolean },
+  opts?: {
+    imdbId?: string | null;
+    imdbIdVerified?: boolean;
+    isAnime?: boolean;
+    startFromZero?: boolean;
+  },
   lookup: DownloadLookup = completedDownloadFor,
 ): Promise<PlayerSrc | null> {
   const item = await lookup(meta.id, episode.season, episode.episode);

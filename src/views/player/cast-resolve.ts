@@ -12,6 +12,8 @@ import { useDebridClients } from "@/lib/debrid/registry";
 import { peekPickerCache } from "@/lib/picker-cache";
 import { registerStreamProxy } from "@/lib/stream-proxy";
 import { resolveStream } from "@/lib/streams/resolve";
+import { ownStreamsOrStandIns } from "@/lib/streams/stand-ins";
+import { onlyNameKnown } from "@/lib/streams/title-imdb-lookup";
 import type { ScoredStream } from "@/lib/streams/types";
 import type { PlayerSrc } from "@/lib/view";
 
@@ -76,6 +78,11 @@ export function previewCastResolution(
   return { kind: "transcode", profile: pickTranscodeProfile(stream, caps) };
 }
 
+function plays(src: PlayerSrc, stream: ScoredStream): boolean {
+  const hash = src.streamRef?.infoHash?.toLowerCase();
+  return stream.infoHash ? stream.infoHash.toLowerCase() === hash : stream.url === src.url;
+}
+
 export async function resolveCompatibleCastUrl(
   src: PlayerSrc,
   device: CastDeviceInfo,
@@ -103,7 +110,8 @@ export async function resolveCompatibleCastUrl(
   }
   const cached = peekPickerCache(src.meta, src.episode, animePreferImdbStreams);
   const candidates: ScoredStream[] = cached?.result.picker.all ?? [];
-  const alt = pickBestCompatStream(candidates, caps);
+  const isUnsure = onlyNameKnown(src.meta) && !candidates.some((s) => plays(src, s));
+  const alt = pickBestCompatStream(ownStreamsOrStandIns(candidates, isUnsure), caps);
   if (alt) {
     const ac = new AbortController();
     // The cast path does not pass a legacy episode hint to resolveStream yet;

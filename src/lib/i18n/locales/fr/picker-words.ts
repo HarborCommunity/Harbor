@@ -56,6 +56,15 @@ const pickerWords: Record<string, string> = {
   "Theater Capture": "Capture en salle",
   "Show {language} only": "Afficher seulement {language}",
   "{language} only · +{n}": "{language} seulement · +{n}",
+  "couldn't load episodes": "impossible de charger les épisodes",
+  "Sources were found, but none that Harbor downloads without asking.":
+    "Des sources ont été trouvées, mais aucune que Harbor télécharge sans demander.",
+  "Sources were found for the next episode, but none that Harbor downloads without asking.":
+    "Des sources ont été trouvées pour l'épisode suivant, mais aucune que Harbor télécharge sans demander.",
+  "Found by its name, so what is on your home server may be another title.":
+    "Trouvé par son nom, ce qui se trouve sur votre serveur personnel peut donc être un autre titre.",
+  "Found by its name, so these sources may belong to another title.":
+    "Trouvé par son nom, ces sources peuvent donc appartenir à un autre titre.",
 };
 
 export default pickerWords;

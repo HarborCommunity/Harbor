@@ -1,5 +1,5 @@
 import { addonBasesForOrigin, type Addon } from "@/lib/addons";
-import { isAddonNativeMeta, type Meta } from "@/lib/cinemeta";
+import { isAddonNativeMeta, ownVideo, type Meta } from "@/lib/cinemeta";
 import type { DebridStore } from "@/lib/debrid/types";
 import { readPlayback } from "@/lib/playback-history";
 import type { Settings } from "@/lib/settings";
@@ -19,6 +19,7 @@ import {
   preferredAnimeImdbStreamId,
   unverifiedAnimeSeasonId,
 } from "./stream-ids";
+import { needsImdbId, titleYear } from "./title-imdb-lookup";
 import type { Stream } from "./types";
 
 function runtimeMinutes(runtime: string | number | undefined): number | undefined {
@@ -35,18 +36,7 @@ function embeddedStreams(
   episode: PlayEpisode | undefined,
   addonBase: string | undefined,
 ): Stream[] {
-  const vids = meta.videos ?? [];
-  if (vids.length === 0) return [];
-  const pick = episode?.videoId
-    ? vids.find((v) => v.id === episode.videoId)
-    : episode
-      ? vids.find(
-          (v) =>
-            (v.season ?? null) === episode.season &&
-            (v.episode ?? v.number ?? null) === episode.episode,
-        )
-      : (vids.find((v) => v.id === meta.id) ?? (vids.length === 1 ? vids[0] : undefined));
-  const raw = pick?.streams ?? [];
+  const raw = ownVideo(meta, episode)?.streams ?? [];
   return raw.map(
     (s) =>
       ({
@@ -62,6 +52,7 @@ export function buildEpisodePipelineInput(params: {
   meta: Meta;
   episode: PlayEpisode | undefined;
   imdbId: string | null;
+  /** Only `false` marks a guess. */
   imdbIdVerified?: boolean;
   streamIds: string[];
   addons: Addon[];
@@ -126,6 +117,9 @@ export function buildEpisodePipelineInput(params: {
   }
   const embedded = embeddedStreams(meta, episode, originBases[0]);
   const addonNative = isAddonNativeMeta(meta);
+  // Streams found through the title's IMDb id come from other addons, so they get the usual title checks.
+  const foundByTitle = imdbId != null && needsImdbId(meta, addons, episode);
+  const year = foundByTitle ? titleYear(meta) : parseInt(meta.releaseInfo ?? "", 10) || null;
   const requestType = addonNative
     ? meta.type
     : episode
@@ -186,10 +180,12 @@ export function buildEpisodePipelineInput(params: {
       ids: streamIds,
       preferredAnimeImdbId,
       animeIdUnverified,
+      imdbByTitle: foundByTitle,
+      imdbGuessed: imdbId != null && params.imdbIdVerified === false && !foundByTitle,
       context: {
         imdbId: split && (episode?.imdbSeason ?? 0) >= 17 ? null : (imdbId ?? null),
         title: meta.name,
-        year: parseInt(meta.releaseInfo ?? "", 10) || null,
+        year,
         season: effSeason ?? null,
         episode: effEpisode ?? null,
         absoluteEpisode: split?.absoluteNumbers[0] ?? animeAbsoluteEpisode,
@@ -199,7 +195,7 @@ export function buildEpisodePipelineInput(params: {
       type: episode ? "series" : meta.type === "series" ? "series" : "movie",
       imdbId: split && (episode?.imdbSeason ?? 0) >= 17 ? "" : (imdbId ?? ""),
       title: meta.name,
-      year: parseInt(meta.releaseInfo ?? "", 10) || undefined,
+      year: year ?? undefined,
       season: animeReq && episode?.imdbSeason == null ? undefined : effSeason,
       episode: animeReq && episode?.imdbEpisode == null ? episode?.episode : effEpisode,
     },
@@ -228,11 +224,11 @@ export function buildEpisodePipelineInput(params: {
       kind: episode ? "series" : meta.type === "series" ? "series" : "movie",
       expectedTitle: meta.name,
       releaseDate: meta.releaseDate ?? null,
-      expectedYear: parseInt(meta.releaseInfo ?? "", 10) || null,
+      expectedYear: year,
       expectedSeason: effSeason ?? null,
       expectedEpisode: effEpisode ?? null,
       strict: strictMode,
-      disabled: filterDisabled || addonNative || embedded.length > 0,
+      disabled: filterDisabled || (addonNative && !foundByTitle) || embedded.length > 0,
       preferredLanguages: settings.preferredLanguages,
       preferredAudioLangs: settings.preferredAudioLangs,
       requirePreferredLanguage: strictMode && settings.requirePreferredLanguage,

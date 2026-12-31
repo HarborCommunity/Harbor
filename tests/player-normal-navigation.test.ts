@@ -64,6 +64,7 @@ function harness() {
     "@/lib/big-picture": { useBigPictureActive: () => false },
     "@/lib/profiles": { useProfiles: () => ({ activeProfile: { id: "fixture-profile" } }) },
     "./picker-return": pickerReturn,
+    "./title-origin": { withSavedOrigin: (meta: unknown) => meta },
     "@/views/filter/filter-key": filterNames,
     "./player/docked-navigation": dockedNavigation,
     "./remote/phone-playback": phonePlayback,

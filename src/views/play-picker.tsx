@@ -122,6 +122,8 @@ import { animeAbsoluteFromStreamIds } from "@/lib/streams/anime-identity";
 import { oncePerPress, usePickerKeys } from "./play-picker/picker-keys";
 import { useSilentAddons } from "./play-picker/use-silent-addons";
 import { useStreamIds } from "./play-picker/use-stream-ids";
+import { FoundByNameNote } from "./play-picker/found-by-name-note";
+import { onlyNameKnown, shownByName } from "@/lib/streams/title-imdb-lookup";
 import { findLocalEpisodeVersions, findLocalMovieVersions } from "@/lib/local-library/versions";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
 import { downloadableSeasonPacks } from "@/lib/download/season-pack";
@@ -154,6 +156,7 @@ type PerEpisodeStatus =
   | { code: "checked"; done: number; total: number }
   | { code: "already-downloading" }
   | { code: "no-source" }
+  | { code: "held-back" }
   | { code: "queued"; queued: number; total: number }
   | { code: "failed" };
 
@@ -210,7 +213,8 @@ export function PlayPicker({
     lastInviteProto,
   } = useTogether();
   const inSession = roomSnapshot.state === "joined";
-  const resolvedImdb = useImdbId(meta, settings.tmdbKey);
+  const { addons } = useAddons(authKey, settings);
+  const resolvedImdb = useImdbId(meta, settings.tmdbKey, { addons, episode });
   // Leaving the picker (play, back, or a source switch) drops any hover/focus
   // prewarm so it cannot outlive the list that started it.
   useEffect(() => () => releaseIntentPrewarm(), []);
@@ -234,16 +238,18 @@ export function PlayPicker({
     settings.resumePlayback,
     settings.resumePrompt,
   ]);
-  const streamIds = useStreamIds(meta, episode, imdbId);
+  const streamIds = useStreamIds(meta, episode, imdbId, resolvedImdb.pending);
   const animeAbsoluteEpisode = useMemo(() => animeAbsoluteFromStreamIds(streamIds), [streamIds]);
   const localMatches = useMemo(() => {
     const m = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
     const tmdbId = m ? parseInt(m[1], 10) : null;
-    if (tmdbId == null && !imdbId) return [];
+    // A guessed id could offer the file of another title.
+    const knownImdbId = resolvedImdb.verified ? imdbId : null;
+    if (tmdbId == null && !knownImdbId) return [];
     return episode
-      ? findLocalEpisodeVersions(episode.season, episode.episode, tmdbId, imdbId)
-      : findLocalMovieVersions(tmdbId, imdbId);
-  }, [meta.id, imdbId, episode]);
+      ? findLocalEpisodeVersions(episode.season, episode.episode, tmdbId, knownImdbId)
+      : findLocalMovieVersions(tmdbId, knownImdbId);
+  }, [meta.id, imdbId, resolvedImdb.verified, episode]);
   const [downloadMatch, setDownloadMatch] = useState<DownloadItem | null>(null);
   useEffect(() => {
     if (isDownload) {
@@ -315,7 +321,6 @@ export function PlayPicker({
   const homeServerHealthReady = homeServerRelevantConnections.every(
     (connection) => (homeServerHealth[connection.id] ?? "checking") !== "checking",
   );
-  const { addons } = useAddons(authKey, settings);
   const [seasonLogo, setSeasonLogo] = useState<string | undefined>(() =>
     peekCachedLogo(settings.tmdbKey, meta, { preferOwn: true }),
   );
@@ -386,6 +391,7 @@ export function PlayPicker({
     episode,
     imdbId,
     imdbIdVerified: resolvedImdb.verified,
+    lookingUp: resolvedImdb.pending,
     streamIds,
     addons,
     debrids,
@@ -540,6 +546,9 @@ export function PlayPicker({
     meta.id,
     episode?.season,
   ]);
+  const foundByName = shownByName(meta, filteredPicker?.all ?? NO_STREAMS);
+  const hasGuessedCopies =
+    !resolvedImdb.verified && homeServerState.copies.some((copy) => copy.byImdbOnly);
 
   const anyAddonRanked = useMemo(() => (addons ?? []).some((a) => isAddonRanked(a)), [addons]);
   const addonOrderMode = settings.streamSort === "addon" || anyAddonRanked;
@@ -678,6 +687,7 @@ export function PlayPicker({
     expectedTitles: animeTitles,
     isAnime: isAnimeRequest,
     filterDisabled,
+    titleUnsure: onlyNameKnown(meta),
     lastResort: !!autoPlay && pipelineDone && (attempt ?? 0) === 0,
   });
 
@@ -1015,6 +1025,7 @@ export function PlayPicker({
         const src = await createHomeServerSrcForCopy({
           meta: metaForDisplay,
           imdbId,
+          imdbIdVerified: resolvedImdb.verified,
           episode,
           matches: homeServerState,
           copy,
@@ -1063,6 +1074,7 @@ export function PlayPicker({
       setResolveError,
       metaForDisplay,
       imdbId,
+      resolvedImdb.verified,
       episode,
       homeServerState,
       openPlayerGated,
@@ -1261,6 +1273,7 @@ export function PlayPicker({
     openPlayerGated({
       ...downloadPlayerSrc(metaForDisplay, episode, downloadMatch, {
         imdbId,
+        imdbIdVerified: resolvedImdb.verified,
         isAnime: isAnimeRequest,
       }),
       autoFired: true,
@@ -1277,6 +1290,7 @@ export function PlayPicker({
     metaForDisplay,
     episode,
     imdbId,
+    resolvedImdb.verified,
     isAnimeRequest,
     openPlayerGated,
     cancelServerPlay,
@@ -1404,7 +1418,7 @@ export function PlayPicker({
       if (batch.total === 0) {
         setPerEpisodeStatus({ code: "already-downloading" });
       } else if (batch.queued === 0) {
-        setPerEpisodeStatus({ code: "no-source" });
+        setPerEpisodeStatus({ code: batch.heldBack ? "held-back" : "no-source" });
       } else {
         setPerEpisodeStatus({ code: "queued", queued: batch.queued, total: batch.total });
       }
@@ -1683,6 +1697,7 @@ export function PlayPicker({
                 downloadMatch && entry.id === downloadEntry?.id
                   ? downloadPlayerSrc(metaForDisplay, episode, downloadMatch, {
                       imdbId,
+                      imdbIdVerified: resolvedImdb.verified,
                       isAnime: isAnimeRequest,
                     })
                   : localPlayerSrc(entry, undefined, episode),
@@ -1849,6 +1864,8 @@ export function PlayPicker({
             />
           )
         )}
+
+        {(foundByName || hasGuessedCopies) && <FoundByNameNote ofCopies={!foundByName} />}
 
         {debrids.length > 0 && filteredPicker && filteredPicker.all.length > 0 && <CachedTip />}
 
@@ -2058,6 +2075,8 @@ function SeasonPackEmptyState({
         return t("These episodes are already downloading.");
       case "no-source":
         return t("No source was found for any of these episodes. Try refreshing or another addon.");
+      case "held-back":
+        return t("Sources were found, but none that Harbor downloads without asking.");
       case "queued":
         return t("Queued {queued} of {total} episodes.", {
           queued: queueStatus.queued,

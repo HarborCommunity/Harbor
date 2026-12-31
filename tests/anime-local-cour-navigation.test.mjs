@@ -10,6 +10,7 @@ const next = { season: 1, episode: 1, kitsuStreamId: "kitsu:45619:1", sourceMeta
 async function navigation({
   local,
   mode = "stream",
+  verified,
   adjacent = { prev: null, next, nextMeta },
 } = {}) {
   let state = { prev: null, next: null };
@@ -96,6 +97,7 @@ async function navigation({
       meta: firstMeta,
       url: "file:///Part1-E11-E12.mkv",
       imdbId: "tt13706018",
+      imdbIdVerified: verified,
       isAnime: true,
       episode: { season: 1, episode: 11, kitsuStreamId: "kitsu:45398:11" },
       episodeEnd: 12,
@@ -135,6 +137,14 @@ test("a local sequel file plays with its destination metadata and exact episode"
   assert.equal(result.played[0].url, "Part2-E1.mkv");
   assert.deepEqual(result.played[0].meta, nextMeta);
   assert.deepEqual(result.played[0].episode, next);
+});
+
+test("a local file with a guessed IMDb id is followed by its show's name", async () => {
+  const adjacent = { prev: null, next: { season: 1, episode: 12 } };
+  const keyOf = async (verified) => (await navigation({ adjacent, verified })).lookups[0].key;
+  assert.deepEqual(await keyOf(false), { imdbId: null, title: firstMeta.name });
+  for (const known of [true, undefined])
+    assert.deepEqual(await keyOf(known), { imdbId: "tt13706018", title: firstMeta.name });
 });
 
 test("local navigation within the same cour preserves IMDb-based file matching", async () => {

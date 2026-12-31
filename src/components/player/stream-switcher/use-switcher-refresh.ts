@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { debridAccounts, useDebridClients } from "@/lib/debrid/registry";
 import { useSettings } from "@/lib/settings";
 import { hasAnimeStreamIds, preferredAnimeImdbStreamId } from "@/lib/streams/stream-ids";
+import { imdbIdFoundByTitle } from "@/lib/streams/title-imdb-lookup";
 import { buildEpisodePipelineInput } from "@/lib/streams/episode-pipeline-input";
 import { runPipeline } from "@/lib/streams/pipeline";
 import { pluginCacheTokens } from "@/lib/streams/plugins";
@@ -18,9 +19,10 @@ export function useSwitcherRefresh(params: {
   episode: PlayEpisode | undefined;
   imdbId: string | null;
   imdbIdVerified: boolean;
+  imdbIdGuessed: boolean;
   active: boolean;
 }) {
-  const { meta, episode, imdbId, imdbIdVerified, active } = params;
+  const { meta, episode, imdbId, imdbIdVerified, imdbIdGuessed, active } = params;
   const { authKey } = useAuth();
   const { settings } = useSettings();
   const debrids = useDebridClients();
@@ -34,6 +36,7 @@ export function useSwitcherRefresh(params: {
     animePreference && streamIds
       ? preferredAnimeImdbStreamId(meta.id, episode, imdbId, imdbIdVerified, streamIds)
       : undefined;
+  const foundImdbId = imdbIdFoundByTitle(meta, addons, imdbId, episode, imdbIdGuessed);
   const strictMode = settings.streamFilterLevel === "strict";
   const filterDisabled = settings.streamFilterLevel === "off";
   const configHash = useMemo(
@@ -65,7 +68,7 @@ export function useSwitcherRefresh(params: {
         meta,
         episode,
         imdbId,
-        imdbIdVerified,
+        imdbIdVerified: imdbIdVerified || (imdbIdGuessed ? false : undefined),
         streamIds,
         addons,
         debrids,
@@ -76,11 +79,11 @@ export function useSwitcherRefresh(params: {
       const result = await runPipeline(input, ac.signal, (partial) => {
         if (ac.signal.aborted || partial.picker.all.length === 0) return;
         stampAddonOrder(partial.picker.all, partial.raw.addon);
-        setPickerCache(meta, episode, partial, configHash, false, animePreference);
+        setPickerCache(meta, episode, partial, configHash, false, animePreference, foundImdbId);
       });
       if (ac.signal.aborted) return;
       stampAddonOrder(result.picker.all, result.raw.addon);
-      setPickerCache(meta, episode, result, configHash, true, animePreference);
+      setPickerCache(meta, episode, result, configHash, true, animePreference, foundImdbId);
     } catch {
       // keep the existing cache on failure
     } finally {
@@ -93,10 +96,12 @@ export function useSwitcherRefresh(params: {
     episode,
     imdbId,
     imdbIdVerified,
+    imdbIdGuessed,
     settings,
     streamIds,
     configHash,
     animePreference,
+    foundImdbId,
     strictMode,
     filterDisabled,
   ]);
@@ -114,12 +119,13 @@ export function useSwitcherRefresh(params: {
       episode?.episode,
       episode?.videoId,
       configHash,
+      foundImdbId,
     ]);
     if (autoFilledRef.current === stamp) return;
-    if (getPickerCache(meta, episode, configHash)?.complete) return;
+    if (getPickerCache(meta, episode, configHash, foundImdbId)?.complete) return;
     autoFilledRef.current = stamp;
     void refresh();
-  }, [active, addons, meta, episode, refresh, configHash, streamIds]);
+  }, [active, addons, meta, episode, refresh, configHash, foundImdbId, streamIds]);
 
   return { refreshing, refresh };
 }

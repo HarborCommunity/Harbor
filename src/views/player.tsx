@@ -679,6 +679,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   const contentAdvisory = useContentAdvisory(
     settings.contentAdvisoryToast,
     resolvedImdbId,
+    src.imdbId ? src.imdbIdVerified : resolvedImdbVerified,
     src.url,
     playing,
   );
@@ -886,6 +887,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     meta: src.meta,
     authKey,
     imdbId: resolvedImdbId,
+    imdbIdVerified: src.imdbId ? src.imdbIdVerified : resolvedImdbVerified,
     enabled: !!src.episode && (episodePanelOpen || !!adjacent.next),
   });
   const nextEpMask = spoilerMaskFor(settings, {
@@ -1695,8 +1697,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     pinJumpTargets: jumpDigitsShown,
   });
   const adSegments = useAdSegments(
-    src.meta.id,
-    src.imdbId ?? null,
+    src,
     playStreamRef,
     playUrl,
     withinAdWindow(src.meta) || settings.adSkipEnabled,

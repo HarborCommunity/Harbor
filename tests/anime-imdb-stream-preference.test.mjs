@@ -1,5 +1,6 @@
 import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import * as issues from "../src/lib/addon-issues.ts";
+import * as idPrefixes from "../src/lib/addon-id-prefixes.ts";
 import * as addonUrl from "../src/lib/addon-url.ts";
 import { streamKey } from "../src/lib/streams/identity.ts";
 import assert from "node:assert/strict";
@@ -26,6 +27,7 @@ function load(path, mocks) {
   const exports = {};
   new Function("require", "exports", "window", "localStorage", code)(
     (id) => {
+      if (id === "@/lib/addon-id-prefixes") return idPrefixes;
       if (id === "@/lib/addon-url") return addonUrl;
       if (id.endsWith("/addons-store/adult-filter")) return adultFilter;
       assert.ok(id in mocks, `Unexpected dependency: ${id}`);
@@ -51,12 +53,16 @@ const { buildEpisodePipelineInput } = load("../src/lib/streams/episode-pipeline-
   "@/lib/addons": {
     addonBasesForOrigin: (_, origin) => (origin ? ["https://native.example"] : []),
   },
-  "@/lib/cinemeta": { isAddonNativeMeta: (meta) => meta.id.startsWith("native:") },
+  "@/lib/cinemeta": {
+    isAddonNativeMeta: (meta) => meta.id.startsWith("native:"),
+    ownVideo: () => undefined,
+  },
   "@/lib/playback-history": { readPlayback: () => null },
   "./addon-priority": { resolveAddonRanks: () => null },
   "./anime-identity-core": { animeAbsoluteFromScopedId, splitAnimeStreamCoordinates },
   "./plugins/addon": pluginMocks,
   "./stream-ids": { catalogEpisodeStreamId, preferredAnimeImdbStreamId, unverifiedAnimeSeasonId },
+  "./title-imdb-lookup": { needsImdbId: () => false },
 });
 
 function input({
@@ -99,9 +105,11 @@ function addon(prefixes = ["kitsu", "tt"], types = ["movie", "series"]) {
   };
 }
 
-function transport(empty = false) {
+function transport(empty = false, formats = []) {
   const urls = [];
   const plugins = [];
+  const prepared = [];
+  const keys = [];
   const fetch = async (url) => {
     urls.push(url);
     return {
@@ -114,7 +122,11 @@ function transport(empty = false) {
     "@/lib/safe-fetch": { safeFetch: fetch, safeFetchLocal: fetch, safeFetchWithTimeout: fetch },
     "./prefetch-request": {
       clearPrefetchedRequests() {},
-      prefetchRequest: (_key, signal, _prefetch, run) => run(signal),
+      prefetchRequest: (key, signal, prefetch, run) => {
+        keys.push(key);
+        prepared.push(prefetch);
+        return run(signal);
+      },
     },
     "./identity": { streamKey },
     "@/lib/debug": { dlog() {}, dwarn() {} },
@@ -137,18 +149,21 @@ function transport(empty = false) {
     "@/lib/torrent/magnet": { infoHashFromSources: () => null, infoHashFromUrl: () => null },
     "./plugins/addon": {
       ...pluginMocks,
+      pluginsForAddon: () => formats.map((format) => ({ format })),
       runPluginAddon: async (_, req, id) => {
         plugins.push({ req, id });
-        return [];
+        return empty ? [] : [{ url: "https://video.example/plugin.mp4" }];
       },
     },
   });
   return {
     urls,
     plugins,
+    prepared,
+    keys,
     api,
-    async run(req, source = addon(), forced) {
-      await api.fetchAddonStreams(
+    async run(req, source = addon(), forced, prefetch, whole = false) {
+      const found = await api.fetchAddonStreams(
         [source],
         req,
         new AbortController().signal,
@@ -157,7 +172,9 @@ function transport(empty = false) {
         1000,
         undefined,
         forced,
+        prefetch,
       );
+      if (whole) return found;
       return urls.map((url) => /\/stream\/[^/]+\/(.+)\.json$/.exec(url)[1]);
     },
   };
@@ -205,6 +222,62 @@ test("off keeps Kitsu selection; on sends the mapped IMDb episode to the addon",
   assert.equal(enabled.animeAbsoluteEpisode, 1);
   assert.equal(enabled.trust.expectedEpisode, 1);
   assert.ok(enabled.animeEpisodeAliases.has(13));
+});
+
+test("a request that prepares a later one says so for plugins as well", async () => {
+  const { request } = input({ episode: mapped });
+  const plugin = { ...addon(), transportUrl: "harbor-plugin://fixture" };
+  for (const prefetch of [true, false]) {
+    const asked = transport();
+    await asked.run(request, plugin, undefined, prefetch);
+    assert.equal(asked.plugins.length, 1);
+    assert.deepEqual(asked.prepared, [prefetch]);
+  }
+});
+
+test("a plugin that was asked is not asked once more when its IMDb id turns out a guess", async () => {
+  const { request } = input({ id: "tmdb:tv:1", episode: { season: 1, episode: 1 } });
+  const plugin = { ...addon(), transportUrl: "harbor-plugin://fixture" };
+  const asked = transport();
+  for (const imdbGuessed of [false, true]) await asked.run({ ...request, imdbGuessed }, plugin);
+  assert.equal(asked.keys.length, 2);
+  assert.equal(asked.keys[0], asked.keys[1]);
+});
+
+test("only a plugin that searches by the title's own TMDB number owes a guessed IMDb id nothing", async () => {
+  const { request } = input({ id: "tmdb:tv:1", episode: { season: 1, episode: 1 } });
+  const plugin = { ...addon(), transportUrl: "harbor-plugin://fixture" };
+  const marks = async (more, source, ...formats) => {
+    const streams = await transport(false, formats).run(
+      { ...request, ...more },
+      source,
+      undefined,
+      undefined,
+      true,
+    );
+    return streams.map((s) => s.imdbByTitle);
+  };
+  const guess = { imdbGuessed: true };
+  assert.deepEqual(await marks(guess, plugin, "provider-script"), [undefined]);
+  assert.deepEqual(await marks(guess, plugin, "harbor"), [true], "it is given the guess as well");
+  assert.deepEqual(await marks(guess, plugin, "provider-script", "harbor"), [true]);
+  assert.deepEqual(await marks(guess, addon()), [true]);
+  assert.deepEqual(await marks(guess, addon(["tmdb:"])), [undefined], "it was asked by the number");
+  assert.deepEqual(await marks({ imdbByTitle: true }, plugin, "provider-script"), [true]);
+  const byNumber = { ...addon(["tmdb:"]), transportUrl: plugin.transportUrl };
+  assert.deepEqual(await marks(guess, byNumber, "harbor"), [true], "also beside the TMDB number");
+  assert.deepEqual(await marks({}, byNumber, "harbor"), [undefined]);
+});
+
+test("an addon that listed a TMDB title is asked by the IMDb id when it streams by no other", async () => {
+  const { request } = input({ id: "tmdb:tv:1", episode: { season: 1, episode: 1 } });
+  const forced = [{ base: "https://addon.example", id: "tmdb:tv:1:1:1" }];
+  const asked = (prefixes, ids = request.ids) =>
+    transport().run({ ...request, ids }, addon(prefixes), forced);
+  assert.deepEqual(await asked(["tt"]), ["tt1234567:1:1"]);
+  assert.deepEqual(await asked(["tt", "tmdb:"]), ["tmdb:tv:1:1:1"]);
+  assert.deepEqual(await asked([]), ["tmdb:tv:1:1:1"], "it names none");
+  assert.deepEqual(await asked(["tt"], ["tmdb:tv:1:1:1"]), ["tmdb:tv:1:1:1"], "it has no other");
 });
 
 test("all native anime schemes can prefer a verified movie ID", async () => {
@@ -311,6 +384,33 @@ test("forced native addon IDs and pinned plugins retain their lookup contract", 
     input({ id: "native:page", episode: mapped, ids: req.ids }).request.preferredAnimeImdbId,
     undefined,
   );
+});
+
+test("the streams of a plugin are marked when it was asked with the looked-up IMDb id", async () => {
+  const plugin = { ...addon(["tt"]), transportUrl: "harbor-plugin://fixture" };
+  const marks = async (imdbByTitle, forced, imdbGuessed) => {
+    const h = transport();
+    const ids = ["mx:1:1:3", "tt1234567:1:3"];
+    const req = { type: "series", ids, imdbByTitle, imdbGuessed };
+    const { signal } = new AbortController();
+    const none = undefined;
+    const streams = await h.api.fetchAddonStreams(
+      [plugin],
+      req,
+      signal,
+      none,
+      none,
+      1000,
+      none,
+      forced,
+    );
+    return [h.plugins.map(({ id }) => id), streams.map((s) => s.imdbByTitle)];
+  };
+  assert.deepEqual(await marks(true), [["tt1234567:1:3"], [true]]);
+  assert.deepEqual(await marks(false), [["tt1234567:1:3"], [undefined]]);
+  assert.deepEqual(await marks(false, undefined, true), [["tt1234567:1:3"], [true]]);
+  const own = [{ base: plugin.transportUrl, id: "mx:1:1:3" }];
+  assert.deepEqual(await marks(true, own), [["mx:1:1:3"], [undefined]]);
 });
 
 test("plugins receive the preferred provider coordinates instead of cour display coordinates", async () => {

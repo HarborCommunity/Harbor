@@ -3,6 +3,7 @@ import {
   isAdultCategory,
   isAdultInstallation,
 } from "@/lib/addons-store/adult-filter";
+import { fitsIdPrefixes } from "@/lib/addon-id-prefixes";
 import { addonBaseUrl, addonResourceUrl } from "@/lib/addon-url";
 import {
   addonIssueKey,
@@ -31,6 +32,7 @@ import {
   isPluginAddon,
   PLUGIN_ADDON_PREFIX,
   pluginIdFromCatalogueBase,
+  pluginsForAddon,
   runPluginAddon,
 } from "./plugins/addon";
 import type { StreamRequestContext } from "./plugins/types";
@@ -74,6 +76,10 @@ export type StreamRequest = {
   ids: string[];
   preferredAnimeImdbId?: string;
   animeIdUnverified?: boolean;
+  /** The IMDb id only stands in for the title's own id, so an addon that takes both is asked with both. */
+  imdbByTitle?: boolean;
+  /** The IMDb id of a title that Harbor knows was found by its name. It changes no question, only the mark. */
+  imdbGuessed?: boolean;
   context?: StreamRequestContext;
 };
 
@@ -90,6 +96,8 @@ export type AddonProgress = {
   total: number;
   queriedAddonIds: string[];
   settledAddonIds: string[];
+  /** The title's own id is still being asked for beside the IMDb id that stands in for it. */
+  ownPending?: boolean;
   /** Addons that answered with nothing because the request failed, so the picker
    *  can say why instead of silently showing 0 streams. */
   failures?: AddonFailure[];
@@ -142,6 +150,9 @@ export function pluginQueryId(
   );
 }
 
+/** Whether a request only prepares a later one, which then takes over its answer: one with streams or any. */
+export type Prefetch = boolean | "keep-empty";
+
 export async function fetchAddonStreams(
   addons: Addon[],
   req: StreamRequest,
@@ -151,7 +162,7 @@ export async function fetchAddonStreams(
   timeoutMs = TIMEOUT_MS_SLOW,
   ranks?: AddonRankFn | null,
   forced?: Array<{ base: string; id: string }>,
-  prefetch = false,
+  prefetch: Prefetch = false,
 ): Promise<Stream[]> {
   if (adultContentHidden() && isAdultCategory(req.type)) return [];
   const forcedBases = new Map((forced ?? []).map((f) => [f.base, f.id]));
@@ -163,12 +174,41 @@ export async function fetchAddonStreams(
     name: string;
     p: Promise<Stream[]>;
     plugin?: boolean;
+    own?: boolean;
   }> = [];
   const skipped: string[] = [];
   const failures: AddonFailure[] = [];
   const noteFailure = (addonId: string, name: string, code: AddonFailureCode): void => {
     if (failures.some((f) => f.id === addonId)) return;
     failures.push({ id: addonId, name, code });
+  };
+  const broughtBy = (
+    id: string,
+    streams: Stream[],
+    addonPriority: number,
+    byGuess = req.imdbGuessed && isImdbId(id),
+  ) => {
+    const mark = byGuess || (req.imdbByTitle && isImdbId(id)) ? { imdbByTitle: true } : undefined;
+    return streams.map((s, idx) => ({ ...s, ...mark, addonPriority, addonReturnIdx: idx }));
+  };
+  // Asked with two ids, an addon failed when neither brought streams, unless one is just unknown to it (404).
+  const resultsOf = (addon: Addon, asked: number) => {
+    const key = addonIssueKey(addon.transportUrl);
+    let open = asked;
+    let brought = false;
+    let answered = false;
+    let failed: { name: string; code: AddonFailureCode } | undefined;
+    return (name: string, { streams, failure }: AddonAnswer): void => {
+      open -= 1;
+      brought ||= streams.length > 0;
+      if (!failure) answered = true;
+      else if (!failed || failed.code === "http:404") failed = { name, code: failure };
+      if (!brought && (open > 0 || signal.aborted)) return;
+      const issue = brought || (answered && failed?.code === "http:404") ? undefined : failed;
+      // The search that takes over an early answer knows whether the other id brought streams.
+      if (prefetch !== "keep-empty") recordAddonResult(key, "stream", issue?.code);
+      if (issue) noteFailure(addon.manifest.id, issue.name, issue.code);
+    };
   };
   for (let i = 0; i < addons.length; i++) {
     const addon = addons[i];
@@ -184,19 +224,28 @@ export async function fetchAddonStreams(
         skipped.push(`${addon.manifest.name}(no-matching-id)`);
         continue;
       }
+      // A provider script gets nothing but the TMDB number, any other plugin the guessed IMDb id too.
+      const byTmdb =
+        req.ids.some((id) => id.startsWith("tmdb:")) &&
+        pluginsForAddon(addon).every((plugin) => plugin.format === "provider-script");
       namedTasks.push({
         addonId: addon.manifest.id,
         name: addon.manifest.name,
         plugin: true,
+        own: !isImdbId(pluginId),
         p: prefetchRequest(
-          JSON.stringify([addon.transportUrl, req, pluginId, timeoutMs]),
+          JSON.stringify([
+            addon.transportUrl,
+            { ...req, imdbGuessed: undefined },
+            pluginId,
+            timeoutMs,
+            adultContentHidden(),
+          ]),
           signal,
-          prefetch,
+          prefetch !== false,
           (sharedSignal) => runPluginAddon(addon, req, pluginId, sharedSignal, timeoutMs),
           (streams) => streams.length > 0,
-        ).then((ss) =>
-          ss.map((s, idx) => ({ ...s, addonPriority: priority, addonReturnIdx: idx })),
-        ),
+        ).then((streams) => broughtBy(pluginId, streams, priority, req.imdbGuessed && !byTmdb)),
       });
       continue;
     }
@@ -215,19 +264,24 @@ export async function fetchAddonStreams(
     // A catalogue's origin addon is asked by its original base so the item resolves
     // through the addon that listed it. Metadata addons (Cinemeta, say) can be that
     // origin but serve no streams, so the force must never turn into a stream query.
-    const forcedId = declaresStream(addon)
+    const listedId = declaresStream(addon)
       ? forcedBases.get(addonBaseUrl(addon.transportUrl))
       : undefined;
-    const ids =
-      forcedId != null
-        ? [forcedId]
-        : pickIds(
-            addon,
-            req.type,
-            req.ids,
-            req.animeIdUnverified === true,
-            req.preferredAnimeImdbId,
-          );
+    const picked = pickIds(
+      addon,
+      req.type,
+      req.ids,
+      req.animeIdUnverified === true,
+      req.preferredAnimeImdbId,
+      req.imdbByTitle === true,
+    );
+    // An addon can list titles by TMDB id and stream them by IMDb id only.
+    const streamsByOther =
+      listedId?.startsWith("tmdb:") &&
+      picked.length > 0 &&
+      !addonAcceptsId(addon, req.type, listedId);
+    const forcedId = streamsByOther ? undefined : listedId;
+    const ids = forcedId != null ? [forcedId] : picked;
     // Non-anime Stremio addons may only index a series under IMDb OR TMDB.
     // Try other compatible IDs only if the preferred identity has no results.
     const fallbackIds =
@@ -237,7 +291,10 @@ export async function fetchAddonStreams(
           )
         : [];
     if (ids.length > 0) {
-      for (const id of ids) {
+      const noteResult = resultsOf(addon, ids.length);
+      for (const [index, id] of ids.entries()) {
+        // One retry is enough for an addon that is asked with two ids.
+        const alternates = index === 0 ? fallbackIds : [];
         // Local lists only persist movie/series, which can drop the type an addon's
         // catalog declared for non-standard id schemes. Retry the other declared
         // types when the primary query comes back empty.
@@ -250,10 +307,12 @@ export async function fetchAddonStreams(
         namedTasks.push({
           addonId: addon.manifest.id,
           name,
+          own: !isImdbId(id),
           p: (async () => {
+            let from = id;
             let result = await fetchOne(addon, req.type, id, signal, timeoutMs, altTypes, prefetch);
             if (!result.failure && result.streams.length === 0 && !signal.aborted) {
-              for (const alternate of fallbackIds) {
+              for (const alternate of alternates) {
                 const retry = await fetchOne(
                   addon,
                   req.type,
@@ -269,18 +328,14 @@ export async function fetchAddonStreams(
                     `[addons] ${name}: ${idScheme(id)} returned empty, ${idScheme(alternate)} matched`,
                   );
                   result = retry;
+                  from = alternate;
                   break;
                 }
                 if (signal.aborted) break;
               }
             }
-            if (result.failure && !signal.aborted)
-              noteFailure(addon.manifest.id, name, result.failure);
-            return result.streams.map((s, idx) => ({
-              ...s,
-              addonPriority: priority,
-              addonReturnIdx: idx,
-            }));
+            noteResult(name, result);
+            return broughtBy(from, result.streams, priority);
           })(),
         });
       }
@@ -294,20 +349,27 @@ export async function fetchAddonStreams(
       skipped.push(`${addon.manifest.name}(no-matching-id)`);
       continue;
     }
-    const { id, types } = anyType;
-    namedTasks.push({
-      addonId: addon.manifest.id,
-      name: `${addon.manifest.name}[${idScheme(id)}]`,
-      p: fetchOne(addon, types[0], id, signal, timeoutMs, types.slice(1), prefetch).then((r) => {
-        if (r.failure && !signal.aborted)
-          noteFailure(addon.manifest.id, `${addon.manifest.name}[${idScheme(id)}]`, r.failure);
-        return r.streams.map((s, idx) => ({
-          ...s,
-          addonPriority: priority,
-          addonReturnIdx: idx,
-        }));
-      }),
-    });
+    const own =
+      req.imdbByTitle && isImdbId(anyType.id)
+        ? pickIdByDeclaredTypes(
+            addon,
+            req.ids.filter((id) => !isImdbId(id)),
+          )
+        : null;
+    const asked = own ? [own, anyType] : [anyType];
+    const noteResult = resultsOf(addon, asked.length);
+    for (const { id, types } of asked) {
+      const name = `${addon.manifest.name}[${idScheme(id)}]`;
+      namedTasks.push({
+        addonId: addon.manifest.id,
+        name,
+        own: !isImdbId(id),
+        p: fetchOne(addon, types[0], id, signal, timeoutMs, types.slice(1), prefetch).then((r) => {
+          noteResult(name, r);
+          return broughtBy(id, r.streams, priority);
+        }),
+      });
+    }
   }
   if (skipped.length > 0) console.info(`[addons] skipped: ${skipped.join(", ")}`);
   console.info(
@@ -322,17 +384,19 @@ export async function fetchAddonStreams(
   const queriedAddonIds = [...pendingByAddon.keys()];
   const settledAddonIds = new Set<string>();
   let settled = 0;
+  let ownOpen = req.imdbByTitle ? namedTasks.filter((task) => task.own).length : 0;
   const reportProgress = () =>
     onProgress?.({
       settled,
       total,
       queriedAddonIds,
       settledAddonIds: [...settledAddonIds],
+      ownPending: ownOpen > 0,
       failures: failures.length > 0 ? [...failures] : undefined,
     });
   reportProgress();
   const accumulated: Stream[] = [];
-  const wrapped = namedTasks.map(({ addonId, name, p, plugin }) =>
+  const wrapped = namedTasks.map(({ addonId, name, p, plugin, own }) =>
     p
       .then((streams) => {
         console.info(`[addons] ${name}: ${streams.length} streams`);
@@ -344,6 +408,7 @@ export async function fetchAddonStreams(
       })
       .finally(() => {
         if (!plugin) settled += 1;
+        if (own) ownOpen -= 1;
         const remaining = (pendingByAddon.get(addonId) ?? 1) - 1;
         if (remaining <= 0) {
           pendingByAddon.delete(addonId);
@@ -393,6 +458,8 @@ const STANDARD_ID_SCHEMES = [
   "simkl:",
 ];
 
+const isImdbId = (id: string): boolean => /^tt\d/.test(id);
+
 function idScheme(id: string): string {
   return id.startsWith("tt") ? "imdb" : id.split(":")[0];
 }
@@ -415,12 +482,15 @@ function pickIds(
   ids: string[],
   animeIdUnverified = false,
   preferredAnimeImdbId?: string,
+  imdbByTitle = false,
 ): string[] {
   const sorted = sortedIds(ids, preferredAnimeImdbId);
   const accepted = sorted.filter((id) => addonAcceptsId(addon, type, id));
   if (accepted.length === 0) return [];
   const animeId = accepted.find((id) => ANIME_SCHEMES.some((s) => id.startsWith(s)));
-  const ttId = accepted.find((id) => id.startsWith("tt"));
+  const ttId = accepted.find(isImdbId);
+  const ownId = imdbByTitle ? accepted.find((id) => !isImdbId(id)) : undefined;
+  if (ownId && ttId) return [ownId, ttId];
   if (!animeId || !ttId) return [accepted[0]];
   // Specials have no reliable kitsu numbering, so both identities stay.
   if (SPECIALS_SCOPED_TT_RX.test(ttId)) {
@@ -454,17 +524,13 @@ function streamTypesAcceptingId(addon: Addon, id: string): string[] {
   const out = new Set<string>();
   if (streamResources.length > 0) {
     for (const r of streamResources) {
-      const idOk =
-        !r.idPrefixes || r.idPrefixes.length === 0 || r.idPrefixes.some((p) => id.startsWith(p));
-      if (!idOk) continue;
+      if (!fitsIdPrefixes(r.idPrefixes, id)) continue;
       for (const t of r.types ?? []) out.add(t);
     }
     return Array.from(out);
   }
   if (!resources.some((r) => r === "stream")) return [];
-  const idOk =
-    !m.idPrefixes || m.idPrefixes.length === 0 || m.idPrefixes.some((p) => id.startsWith(p));
-  if (!idOk) return [];
+  if (!fitsIdPrefixes(m.idPrefixes, id)) return [];
   return Array.from(m.types ?? []);
 }
 
@@ -478,42 +544,44 @@ function addonAcceptsId(addon: Addon, type: string, id: string): boolean {
   if (streamResources.length > 0) {
     return streamResources.some((r) => {
       const typeOk = Array.isArray(r.types) && r.types.includes(type);
-      const idOk =
-        !r.idPrefixes || r.idPrefixes.length === 0 || r.idPrefixes.some((p) => id.startsWith(p));
-      return typeOk && idOk;
+      return typeOk && fitsIdPrefixes(r.idPrefixes, id);
     });
   }
   if (!resources.some((r) => r === "stream")) return false;
   if (!m.types || !m.types.includes(type)) return false;
-  if (m.idPrefixes && m.idPrefixes.length > 0 && !m.idPrefixes.some((p) => id.startsWith(p))) {
-    return false;
-  }
-  return true;
+  return fitsIdPrefixes(m.idPrefixes, id);
 }
 
 function alternateStreamTypes(addon: Addon, type: string, id: string): string[] {
   return streamTypesAcceptingId(addon, id).filter((t) => t !== type);
 }
 
-async function fetchOne(
+type AddonAnswer = { streams: Stream[]; failure?: AddonFailureCode };
+
+function fetchOne(
   addon: Addon,
   type: string,
   id: string,
   signal: AbortSignal,
   timeoutMs: number,
   altTypes: string[] = [],
-  prefetch = false,
-): Promise<{ streams: Stream[]; failure?: AddonFailureCode }> {
-  const key = addonIssueKey(addon.transportUrl);
-  const result = await prefetchRequest(
-    JSON.stringify([addon.transportUrl, addon.manifest.id, type, id, altTypes, timeoutMs]),
+  prefetch: Prefetch = false,
+): Promise<AddonAnswer> {
+  return prefetchRequest(
+    JSON.stringify([
+      addon.transportUrl,
+      addon.manifest.id,
+      type,
+      id,
+      altTypes,
+      timeoutMs,
+      adultContentHidden(),
+    ]),
     signal,
-    prefetch,
+    prefetch !== false,
     (sharedSignal) => fetchOneUncached(addon, type, id, sharedSignal, timeoutMs, altTypes),
-    (result) => !result.failure && result.streams.length > 0,
+    (result) => !result.failure && (prefetch === "keep-empty" || result.streams.length > 0),
   );
-  if (!signal.aborted) recordAddonResult(key, "stream", result.failure);
-  return result;
 }
 
 async function fetchOneUncached(
@@ -523,7 +591,7 @@ async function fetchOneUncached(
   signal: AbortSignal,
   timeoutMs: number,
   altTypes: string[] = [],
-): Promise<{ streams: Stream[]; failure?: AddonFailureCode }> {
+): Promise<AddonAnswer> {
   if (adultContentHidden() && isAdultCategory(type)) return { streams: [] };
   const base = addonBaseUrl(addon.transportUrl);
   const limit = addonTimeoutFor(addon, timeoutMs);
@@ -641,6 +709,7 @@ function dedupeStreams(streams: Stream[]): Stream[] {
       seen.set(key, s);
       continue;
     }
+    if (!s.imdbByTitle) delete prior.imdbByTitle;
     if (s.sources && s.sources.length > 0) {
       const merged = new Set([...(prior.sources ?? []), ...s.sources]);
       prior.sources = [...merged];

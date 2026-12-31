@@ -107,7 +107,9 @@ export function useEpisodeNavigation(params: {
 
   const localShowKey = isLocalUrl(src.url)
     ? {
-        imdbId: src.imdbId ?? (src.meta.id.startsWith("tt") ? src.meta.id : null),
+        imdbId:
+          (src.imdbIdVerified === false ? null : src.imdbId) ??
+          (src.meta.id.startsWith("tt") ? src.meta.id : null),
         title: src.meta.name,
       }
     : null;
@@ -225,7 +227,8 @@ export function useEpisodeNavigation(params: {
         }
         const targetImdbId = changesEntry
           ? (ep.imdbId ?? (targetMeta.id.startsWith("tt") ? targetMeta.id : undefined))
-          : (src.imdbId ?? (src.meta.id.startsWith("tt") ? src.meta.id : undefined));
+          : ((src.imdbIdVerified === false ? undefined : src.imdbId) ??
+            (src.meta.id.startsWith("tt") ? src.meta.id : undefined));
         void planSeriesEpisodePlayback({
           meta: targetMeta,
           episode: carried,
@@ -284,6 +287,7 @@ export function useEpisodeNavigation(params: {
       }
       void completedEpisodeSource(targetMeta, carried, {
         imdbId: changesEntry ? ep.imdbId : src.imdbId,
+        imdbIdVerified: changesEntry ? undefined : src.imdbIdVerified,
         isAnime: src.isAnime,
         startFromZero: true,
       }).then((download) => {

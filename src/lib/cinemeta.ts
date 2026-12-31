@@ -133,6 +133,23 @@ export function hasEmbeddedStreams(videos: Meta["videos"]): boolean {
   return videos?.some((v) => Array.isArray(v.streams) && v.streams.length > 0) === true;
 }
 
+/** The entry of a title's own video list that an episode, or the title itself, plays from. */
+export function ownVideo(
+  meta: Meta,
+  episode?: { season: number; episode: number; videoId?: string },
+): NonNullable<Meta["videos"]>[number] | undefined {
+  const videos = meta.videos ?? [];
+  if (episode?.videoId) return videos.find((v) => v.id === episode.videoId);
+  if (episode) {
+    return videos.find(
+      (v) =>
+        (v.season ?? null) === episode.season &&
+        (v.episode ?? v.number ?? null) === episode.episode,
+    );
+  }
+  return videos.find((v) => v.id === meta.id) ?? (videos.length === 1 ? videos[0] : undefined);
+}
+
 export function persistableVideos(videos: unknown): Meta["videos"] {
   if (!Array.isArray(videos) || videos.length === 0 || videos.length > 40) return undefined;
   const safe = videos

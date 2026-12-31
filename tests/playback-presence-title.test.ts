@@ -32,6 +32,7 @@ function createHarness(
   const browsed: Array<Record<string, unknown>> = [];
   const lookups: string[] = [];
   const cardLookups: string[] = [];
+  const imdbIdsAsked: unknown[] = [];
   const cardLookup = (name: string, value: unknown) => () => {
     cardLookups.push(name);
     return Promise.resolve(value);
@@ -111,9 +112,14 @@ function createHarness(
       harborImdbEpisodesCached: () => undefined,
     },
     "@/lib/providers/tmdb/tmdb-imdb-resolve": {
-      tmdbFromImdbCached: () => tmdbByImdb,
+      tmdbFromImdbCached: (id: string) => (imdbIdsAsked.push(id), tmdbByImdb),
     },
-    "@/lib/discord/card-tmdb-id": { cardTmdbId: cardLookup("tmdb id", "tmdb:tv:7") },
+    "@/lib/discord/card-tmdb-id": {
+      cardTmdbId: (_key: string, _title: unknown, id?: string) => {
+        imdbIdsAsked.push(id);
+        return cardLookup("tmdb id", "tmdb:tv:7")();
+      },
+    },
     "@/lib/providers/tmdb/tmdb-client": {
       effectiveTmdbLanguage: () => "de",
       get: cardLookup(
@@ -185,6 +191,7 @@ function createHarness(
     browsed,
     lookups,
     cardLookups,
+    imdbIdsAsked,
     resolve: (value: string | null) => release(value),
     setClock(pos: number) {
       clockPos = pos;
@@ -340,6 +347,38 @@ test("the CW card resolves the exact Kitsu cour before choosing its title", () =
   const src = readFileSync("src/components/continue-card.tsx", "utf8");
   assert.match(src, /const titleVideoId = effectiveKitsuVideo\?\.id \?\? item\.state\?\.video_id/);
   assert.match(src, /if \(nativeRow\) return;[\s\S]*?resolveCwAnimeVideo\(itemRef\.current, ep\)/);
+});
+
+test("the card links and rates nothing under a guessed IMDb id", async () => {
+  const shown = async (imdbIdVerified: boolean | undefined, imdbId: string) => {
+    const card = { tmdbKey: "key", discordTitleProfiles: [] };
+    const h = createHarness(card, { 1: "/tmdb.jpg" });
+    const launch = params("mx:507:show", "Show");
+    const seasonPosters = { 1: "https://img/guess.jpg" };
+    const src = { ...launch.src, imdbId, imdbIdVerified };
+    const show = { ...launch, src: { ...src, meta: { ...src.meta, seasonPosters } } };
+    h.render(show);
+    await settle();
+    h.render(show);
+    await settle();
+    return { card: h.published.at(-1)!, asked: h.cardLookups, ids: h.imdbIdsAsked };
+  };
+  const guess = await shown(false, "tt901");
+  assert.equal(guess.card.imdbUrl, undefined);
+  assert.equal(guess.card.episodeImdbUrl, undefined);
+  assert.ok(!guess.asked.includes("rating") && !guess.asked.includes("episode id"));
+  assert.equal(guess.ids.includes("tt901"), false, "nor is its TMDB id looked up with it");
+  assert.equal(seasonPosters.lookupSeasonPoster(["tt901"], 1), undefined);
+  for (const [known, id] of [
+    [true, "tt902"],
+    [undefined, "tt903"],
+  ] as const) {
+    const { card, asked, ids } = await shown(known, id);
+    assert.ok(ids.includes(id));
+    assert.equal(card.imdbUrl, `https://www.imdb.com/title/${id}/`);
+    assert.ok(asked.includes("rating"));
+    assert.equal(seasonPosters.lookupSeasonPoster([id], 1), "https://img/guess.jpg");
+  }
 });
 
 test("playing on into the next season leaves the season picked on the page behind", async () => {

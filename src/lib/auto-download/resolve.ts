@@ -1,12 +1,21 @@
 import { selectionContextForMetaType } from "@/lib/streams/selection";
 import type { Addon } from "@/lib/addons";
-import type { Meta } from "@/lib/cinemeta";
+import { narrowMediaType, type Meta } from "@/lib/cinemeta";
 import type { DebridStore } from "@/lib/debrid/types";
 import { buildEpisodePipelineInput } from "@/lib/streams/episode-pipeline-input";
 import type { EpisodeHint } from "@/lib/streams/episode-file";
 import { runPipeline } from "@/lib/streams/pipeline";
 import { resolveStream } from "@/lib/streams/resolve";
 import { buildStreamIdsWithIdentity } from "@/lib/streams/anime-identity";
+import { ownStreamsOrStandIns } from "@/lib/streams/stand-ins";
+import {
+  findImdbByTitle,
+  namedImdbId,
+  needsImdbId,
+  onlyNameKnown,
+  releaseOf,
+  titleLookupNeeded,
+} from "@/lib/streams/title-imdb-lookup";
 import type { Resolution, ScoredStream } from "@/lib/streams/types";
 import type { PlayEpisode } from "@/lib/view";
 import { readSettings } from "./context";
@@ -20,6 +29,8 @@ export type ResolveOptions = {
   debrids: DebridStore[];
   addons: Addon[];
   signal: AbortSignal;
+  /** Told when nothing was taken although there were sources that nobody but the person should choose. */
+  onHeldBack?: () => void;
 };
 
 const HEIGHT: Record<Resolution, number> = {
@@ -58,12 +69,28 @@ function labelFor(s: ScoredStream): string {
   return quality ? `${quality} · ${s.addonName}` : s.addonName;
 }
 
+/** The IMDb id to search with, looked up as the source list does for a title that only an addon knows. */
+async function imdbIdFor(meta: Meta, episode: PlayEpisode | undefined, opts: ResolveOptions) {
+  const known = meta.id.startsWith("tt") ? meta.id : opts.imdbId;
+  if (known) return { id: known, verified: true };
+  const named = needsImdbId(meta, opts.addons, episode) ? namedImdbId(meta) : null;
+  if (named) return { id: named, verified: true };
+  if (!titleLookupNeeded(meta, opts.addons, episode)) return { id: null, verified: false };
+  const stopped = new Promise<null>((resolve) =>
+    opts.signal.addEventListener("abort", () => resolve(null), { once: true }),
+  );
+  const search = findImdbByTitle(narrowMediaType(meta.type), meta.name, releaseOf(meta));
+  return { id: await Promise.race([search, stopped]), verified: false };
+}
+
 export async function resolveBestDownload(
   meta: Meta,
   episode: PlayEpisode | undefined,
   opts: ResolveOptions,
 ): Promise<DownloadPick | null> {
-  const imdbId = meta.id.startsWith("tt") ? meta.id : opts.imdbId;
+  if (opts.signal.aborted) return null;
+  const { id: imdbId, verified: imdbIdVerified } = await imdbIdFor(meta, episode, opts);
+  if (opts.signal.aborted) return null;
   const streamIds = await buildStreamIdsWithIdentity(
     meta.id,
     episode,
@@ -77,7 +104,7 @@ export async function resolveBestDownload(
     meta,
     episode,
     imdbId,
-    imdbIdVerified: imdbId != null,
+    imdbIdVerified,
     streamIds,
     addons: opts.addons,
     debrids: opts.debrids,
@@ -90,8 +117,16 @@ export async function resolveBestDownload(
   const result = await runPipeline(input, opts.signal);
   if (opts.signal.aborted) return null;
   const hint: EpisodeHint = { season: episode?.season ?? null, episode: episode?.episode ?? null };
-  const candidates = result.picker.all
-    .filter((s) => passesMaxHeight(s, opts.maxHeight) && !isStub(s))
+  const streams = result.picker.all.filter((s) => !isStub(s));
+  const allowed = ownStreamsOrStandIns(streams, onlyNameKnown(meta));
+  const none = () => {
+    const isHeldBack = (s: ScoredStream) =>
+      !allowed.includes(s) && passesMaxHeight(s, opts.maxHeight);
+    if (streams.some(isHeldBack)) opts.onHeldBack?.();
+    return null;
+  };
+  const candidates = allowed
+    .filter((s) => passesMaxHeight(s, opts.maxHeight))
     .sort((a, b) => b.score - a.score);
 
   const cached = candidates.filter((s) => isCached(s, opts.debrids)).slice(0, MAX_CACHED_TRIES);
@@ -112,7 +147,7 @@ export async function resolveBestDownload(
       return { url: r.data.url, headers: r.data.headers, label: labelFor(pick) };
   }
 
-  if (!opts.allowP2p) return null;
+  if (!opts.allowP2p) return none();
 
   const p2p = candidates
     .filter((s) => Boolean(s.infoHash) && !isCached(s, opts.debrids))
@@ -133,5 +168,5 @@ export async function resolveBestDownload(
     if (r.ok && r.data.url)
       return { url: r.data.url, headers: r.data.headers, label: labelFor(pick) };
   }
-  return null;
+  return none();
 }

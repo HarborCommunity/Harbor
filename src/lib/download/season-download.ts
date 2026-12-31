@@ -98,6 +98,8 @@ export type SeasonDownloadResult = {
   total: number;
   queued: number;
   failed: number;
+  /** There were sources that nobody but the person should choose. */
+  heldBack?: boolean;
 };
 
 function packFileForEpisode(files: EngineFile[], ep: PlayEpisode): number {
@@ -280,6 +282,7 @@ async function runSeasonPerEpisode({
           debrids,
           addons,
           signal,
+          onHeldBack: () => (result.heldBack = true),
         }).catch(() => null);
         if (signal.aborted) return;
         if (!hit) {

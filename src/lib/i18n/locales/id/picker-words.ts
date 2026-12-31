@@ -56,6 +56,15 @@ const pickerWords: Record<string, string> = {
   "Theater Capture": "Tangkapan bioskop",
   "Show {language} only": "Tampilkan {language} saja",
   "{language} only · +{n}": "{language} saja · +{n}",
+  "couldn't load episodes": "episode tidak dapat dimuat",
+  "Sources were found, but none that Harbor downloads without asking.":
+    "Sumber ditemukan, tetapi tidak ada yang diunduh Harbor tanpa bertanya.",
+  "Sources were found for the next episode, but none that Harbor downloads without asking.":
+    "Sumber untuk episode berikutnya ditemukan, tetapi tidak ada yang diunduh Harbor tanpa bertanya.",
+  "Found by its name, so what is on your home server may be another title.":
+    "Ditemukan lewat namanya, jadi yang ada di server rumah Anda mungkin judul lain.",
+  "Found by its name, so these sources may belong to another title.":
+    "Ditemukan lewat namanya, jadi sumber ini mungkin milik judul lain.",
 };
 
 export default pickerWords;

@@ -53,6 +53,7 @@ async function fixture(target: ActualPlayback | null = last) {
     target,
     pending: false,
     watched: false,
+    askedImdbId: undefined as string | undefined,
     clicked: "B",
     enabled: true,
     closes: [] as Array<boolean | undefined>,
@@ -93,9 +94,10 @@ async function fixture(target: ActualPlayback | null = last) {
       }),
     },
     "@/lib/context-watched-state": {
-      useContextWatchedState: () => ({
-        summary: { status: state.watched ? "watched" : "unknown" },
-      }),
+      useContextWatchedState: (input: { imdbId?: string } | null) => {
+        state.askedImdbId = input?.imdbId;
+        return { summary: { status: state.watched ? "watched" : "unknown" } };
+      },
     },
     "@/lib/settings": {
       useSettings: () => ({
@@ -322,6 +324,29 @@ test("spoiler-hidden episode image and title never enter the row or its focused 
     assert.equal(document.body.textContent!.includes("Secret reveal"), false);
     assert.equal(document.body.innerHTML.includes("spoiler.jpg"), false);
     assert.equal(document.body.innerHTML.includes("C:/synthetic"), false);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("the last episode does not count as seen under a guessed IMDb id", async () => {
+  const played = (imdbIdVerified?: boolean): ActualPlayback => ({
+    ...last,
+    src: {
+      ...last.src,
+      imdbId: "tt9",
+      imdbIdVerified,
+      episode: { season: 2, episode: 3, name: "Part" },
+    },
+  });
+  const f = await fixture(played(false));
+  try {
+    assert.equal(f.state.askedImdbId, undefined);
+    for (const known of [true, undefined]) {
+      f.state.target = played(known);
+      await f.render();
+      assert.equal(f.state.askedImdbId, "tt9");
+    }
   } finally {
     await f.dispose();
   }

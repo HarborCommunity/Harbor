@@ -66,7 +66,8 @@ export function AdReportButton({
   const onSubmit = (ranges: AdRange[]) =>
     submitAdReport({
       metaId: meta.id,
-      imdbId: src.imdbId ?? null,
+      // A guessed id could file the ad under another title.
+      imdbId: src.imdbIdVerified === false ? null : (src.imdbId ?? null),
       streamRef: src.streamRef,
       url: src.url,
       ranges,

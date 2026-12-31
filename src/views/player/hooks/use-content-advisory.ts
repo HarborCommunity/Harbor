@@ -8,7 +8,8 @@ import {
 
 export function useContentAdvisory(
   enabled: boolean,
-  imdbId: string | null,
+  titleImdbId: string | null,
+  imdbIdVerified: boolean | undefined,
   srcKey: string,
   playing: boolean,
 ): {
@@ -17,6 +18,7 @@ export function useContentAdvisory(
   imdbId: string | null;
   mpaRating: string | null;
 } {
+  const imdbId = imdbIdVerified === false ? null : titleImdbId;
   const [categories, setCategories] = useState<ParentalCategory[]>([]);
   const [mpaRating, setMpaRating] = useState<string | null>(null);
   const [playKey, setPlayKey] = useState("");

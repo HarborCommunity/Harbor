@@ -206,3 +206,25 @@ test("equal sizes cannot preserve the hash of a different torrent file", () => {
   assert.equal(playbackFileHints(stream, { fileIdx: 1, filesize: 1234 }).videoHash, null);
   assert.equal(playbackFileHints(stream, { fileIdx: 0, filesize: 1234 }).videoHash, hash);
 });
+
+test("Auto Sync's search by meaning leaves an IMDb id out that is only a guess", () => {
+  const src = {
+    url: "https://cdn.example.test/play/abc",
+    title: "Show",
+    meta: { id: "mx:7", type: "series" as const, name: "Show" },
+    episode: { season: 1, episode: 1 },
+    imdbId: "tt100",
+  };
+  const searched = (imdbIdVerified?: boolean) => {
+    const source = { ...src, imdbIdVerified };
+    const context = buildContext(source, initialPlayerSnapshot(), "http", [], {
+      preferredLanguages: ["en"],
+      format: "srt",
+    });
+    const { meta: _known, ...bare } = context;
+    const ids = [context, bare].map((ctx) => buildPivotSearchQuery(source, ctx, "en").imdbId);
+    assert.equal(ids[0], ids[1], "with and without what the player knows of the title");
+    return ids[0];
+  };
+  assert.deepEqual([searched(true), searched(), searched(false)], ["tt100", "tt100", undefined]);
+});

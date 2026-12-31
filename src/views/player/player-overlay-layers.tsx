@@ -572,6 +572,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
         episode={p.src.episode}
         imdbId={p.resolvedImdbId}
         imdbIdVerified={p.resolvedImdbVerified}
+        imdbIdGuessed={p.src.imdbIdVerified === false}
         hostSource={p.guestHostSource}
       />
 
@@ -587,6 +588,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
         currentStreamRef={p.currentRef ?? p.src.streamRef ?? null}
         currentServerId={p.src.homeServer?.connectionId}
         currentImdbId={p.src.imdbId}
+        currentImdbIdVerified={p.src.imdbIdVerified}
         currentIsAnime={p.src.isAnime}
         episodePanelOpen={p.episodePanelOpen}
         onOpenEpisodePanel={() => p.setEpisodePanelOpen(true)}

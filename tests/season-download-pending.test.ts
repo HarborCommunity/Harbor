@@ -15,17 +15,19 @@ const episode = (n: number, sourceMetaId?: string): PlayEpisode => ({
 const task = (n: number, status: DownloadItem["status"], source = meta.id, id = `task-${n}`) =>
   ({ id, metaId: source, season: 1, episode: n, status }) as DownloadItem;
 
-function harness(initial: DownloadItem[] = []) {
+function harness(initial: DownloadItem[] = [], finds: "stream" | "unsure" | null = "stream") {
   const items = [...initial];
   const existing = new Set<string>();
   const checks: string[] = [];
   const queued: Array<{ meta: { id: string }; episode: PlayEpisode }> = [];
   const mocks: Record<string, unknown> = {
     "@/lib/auto-download/resolve": {
-      resolveBestDownload: async () => ({
-        url: "https://fixture.invalid/video",
-        label: "Controlled",
-      }),
+      resolveBestDownload: async (_: unknown, __: unknown, of: { onHeldBack?: () => void }) => {
+        if (finds === "unsure") of.onHeldBack?.();
+        return finds === "stream"
+          ? { url: "https://fixture.invalid/video", label: "Controlled" }
+          : null;
+      },
     },
     "@/lib/debrid/types": {},
     "@/lib/streams/resolve": {
@@ -148,4 +150,18 @@ test("an already canceled season operation performs no file check or transfer", 
   assert.deepEqual(result, { total: 0, queued: 0, failed: 0 });
   assert.equal(h.checks.length, 0);
   assert.equal(h.queued.length, 0);
+});
+
+test("a season says when it left what it found alone", async () => {
+  const run = (finds: "unsure" | null) =>
+    harness([], finds).api.downloadSeasonPerEpisode({
+      meta,
+      episodes: [episode(1)],
+      addons: [],
+      debrids: [],
+      allowP2p: false,
+      signal: new AbortController().signal,
+    });
+  assert.deepEqual(await run(null), { total: 1, queued: 0, failed: 1 });
+  assert.deepEqual(await run("unsure"), { total: 1, queued: 0, failed: 1, heldBack: true });
 });

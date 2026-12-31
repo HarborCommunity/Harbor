@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Meta } from "../cinemeta";
 import type { Chapter } from "../player/bridge";
-import type { PlayEpisode, PlayerStreamRef } from "../view";
+import type { PlayEpisode, PlayerSrc, PlayerStreamRef } from "../view";
 import { animeIdentityEligible, resolveAnimeIdentity } from "../streams/anime-identity";
 import { fetchAdSegments } from "./adcorpus";
 import { fingerprint } from "./fingerprint";
@@ -228,13 +228,15 @@ export function useSkipSegments(
 }
 
 export function useAdSegments(
-  metaId: string,
-  imdbId: string | null,
+  src: Pick<PlayerSrc, "meta" | "imdbId" | "imdbIdVerified">,
   streamRef: PlayerStreamRef | undefined,
   url: string,
   enabled: boolean,
 ): SkipSegment[] {
   const [segs, setSegs] = useState<SkipSegment[]>([]);
+  const metaId = src.meta.id;
+  // Reports leave a guessed id out as well.
+  const imdbId = src.imdbIdVerified === false ? null : (src.imdbId ?? null);
   const fp = useMemo(
     () => fingerprint(metaId, imdbId, streamRef, url),
     [metaId, imdbId, streamRef, url],

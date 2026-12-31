@@ -49,7 +49,7 @@ function ResolvedLastPlaybackCommand({ onClose, children }: LastPlaybackCommandP
       ? {
           meta: target.src.meta,
           episode: target.src.episode,
-          imdbId: target.src.imdbId,
+          imdbId: target.src.imdbIdVerified === false ? undefined : target.src.imdbId,
           episodeScope: true,
         }
       : null,

@@ -173,8 +173,8 @@ const settingsRefinements: Record<string, string> = {
     "Chọn video sử dụng làm mượt chuyển động. Phát lại để áp dụng.",
   "Choose your home layout, previews, and language for titles.":
     "Chọn bố cục trang chủ, bản xem trước và ngôn ngữ tên phim.",
-  "Cinemeta supplies titles and descriptions. Turn it off when an installed metadata addon supplies them instead.":
-    "Cinemeta cung cấp tên và mô tả. Tắt khi một tiện ích siêu dữ liệu đã cài đặt cung cấp các thông tin này.",
+  "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.":
+    "Cinemeta cung cấp tên và mô tả. Harbor cũng tìm ở đó những nội dung mà chỉ các tiện ích bổ sung biết, để các tiện ích khác có thể tìm nguồn cho chúng. Tắt khi một tiện ích siêu dữ liệu đã cài đặt cung cấp tên và mô tả.",
   "Claim your @handle, share your themes, and make a profile of your own.":
     "Đăng ký @tên_người_dùng, chia sẻ giao diện và tạo hồ sơ riêng.",
   "Clear code": "Xóa mã",

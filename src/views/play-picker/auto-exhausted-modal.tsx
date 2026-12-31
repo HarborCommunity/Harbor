@@ -112,12 +112,14 @@ export function AutoExhaustedModal({
           >
             {t("Open the source list")}
           </button>
-          <button
-            onClick={() => openUrl(reportUrl)}
-            className="flex h-11 items-center justify-center rounded-full bg-elevated text-[13.5px] font-medium text-ink ring-1 ring-edge-soft transition-colors hover:bg-raised"
-          >
-            {t("Report a bug")}
-          </button>
+          {(tried > 0 || found === 0) && (
+            <button
+              onClick={() => openUrl(reportUrl)}
+              className="flex h-11 items-center justify-center rounded-full bg-elevated text-[13.5px] font-medium text-ink ring-1 ring-edge-soft transition-colors hover:bg-raised"
+            >
+              {t("Report a bug")}
+            </button>
+          )}
           <button
             onClick={onBack}
             className="mt-1 text-[12.5px] text-ink-muted transition-colors hover:text-ink"

@@ -56,8 +56,12 @@ export function catalogEpisodeStreamId(
   if (!episode) return metaId;
   // Native addon metadata may give a nonstandard per-video identifier.
   if (episode.videoId && streamIds.includes(episode.videoId)) return episode.videoId;
-  const scoped = `${metaId}:${episode.season}:${episode.episode}`;
-  return streamIds.find((id) => id === scoped) ?? scoped;
+  // Anime entries carry one episode number and no season.
+  const scheme = ANIME_SCHEME_RX.exec(metaId)?.[0];
+  if (scheme) {
+    return streamIds.find((id) => id.startsWith(scheme)) ?? `${metaId}:${episode.episode}`;
+  }
+  return `${metaId}:${episode.season}:${episode.episode}`;
 }
 
 export function buildStreamIds(

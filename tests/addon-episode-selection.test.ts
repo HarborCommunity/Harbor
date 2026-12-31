@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
 import ts from "typescript";
-import type { Meta } from "../src/lib/cinemeta.ts";
+import { ownVideo, type Meta } from "../src/lib/cinemeta.ts";
 import { buildStreamIds } from "../src/lib/streams/stream-ids.ts";
 import { cinemetaEpisodesHarness } from "./helpers/cinemeta-episodes.ts";
 
@@ -27,8 +27,9 @@ const embeddedFn = inputSource.statements.find(
 );
 assert.ok(embeddedFn);
 const embeddedStreams = new Function(
+  "ownVideo",
   `${compile(embeddedFn!.getText(inputSource))}; return embeddedStreams;`,
-)();
+)(ownVideo);
 
 function harness(layout: "list" | "grid" | "strip", videos: NonNullable<Meta["videos"]>) {
   const meta: Meta = {

@@ -176,8 +176,8 @@ const settingsRefinements: Record<string, string> = {
     "Escolha os vídeos que usam suavização de movimento. Reinicie a reprodução para aplicar.",
   "Choose your home layout, previews, and language for titles.":
     "Escolha o layout da página inicial, as prévias e o idioma dos títulos.",
-  "Cinemeta supplies titles and descriptions. Turn it off when an installed metadata addon supplies them instead.":
-    "O Cinemeta fornece títulos e descrições. Desative quando um complemento de metadados instalado já fornecer esses dados.",
+  "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.":
+    "O Cinemeta fornece títulos e descrições. O Harbor também procura lá os títulos que só addons conhecem, para que outros addons encontrem fontes para eles. Desative quando um complemento de metadados instalado já fornecer títulos e descrições.",
   "Claim your @handle, share your themes, and make a profile of your own.":
     "Escolha seu @identificador, compartilhe seus temas e crie um perfil do seu jeito.",
   "Clear code": "Limpar código",

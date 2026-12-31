@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { idPrefixList } from "@/lib/addon-id-prefixes";
 import type { Addon } from "@/lib/addons";
 import { useAuth, resolveEffectiveStremioAuthKey } from "@/lib/auth";
 import { userAddons } from "@/lib/addons";
@@ -387,7 +388,7 @@ export function categorizeAddon(r: ResolvedAddon): string {
   if (!m) return "tools";
   const text = manifestText(r);
   const types = m.types ?? [];
-  const ids = m.idPrefixes ?? [];
+  const ids = idPrefixList(m.idPrefixes);
   const hasStream = hasResource(r, "stream");
   const hasSub = hasResource(r, "subtitles");
   const hasCatalog = hasResource(r, "catalog");
@@ -417,7 +418,7 @@ export function matchesRail(r: ResolvedAddon, railId: string): boolean {
   const hasSub = hasResource(r, "subtitles");
   const hasCatalog = hasResource(r, "catalog");
   const hasMeta = hasResource(r, "meta");
-  const ids = m.idPrefixes ?? [];
+  const ids = idPrefixList(m.idPrefixes);
 
   switch (railId) {
     case "essential":

@@ -96,7 +96,14 @@ export function useAutoFire(args: {
   const nameAbsent = (s: ScoredStream) => s.nameAbsent === true;
   const topInstantPlayable = (s: ScoredStream) =>
     isCached(s) || !!s.url || (p2pAutoConsent && engineP2pEligible(s));
+  // The title's own id may still bring a stream, which comes before one of its looked-up id.
+  const waitsForOwn = (s: ScoredStream | undefined) =>
+    s?.imdbByTitle === true &&
+    addonQuorum.ownPending === true &&
+    !preferredSourceMatched &&
+    !hostSource;
   const isHighConfidence = (s: ScoredStream, langOk: boolean) =>
+    !waitsForOwn(s) &&
     hasInstantMarker(s) &&
     isCached(s) &&
     langOk &&
@@ -154,6 +161,7 @@ export function useAutoFire(args: {
     hasStrongAddon,
     isTorrentioStream,
     autoFiredRef,
+    addonQuorum.ownPending,
     waitingForHostSource,
     waitingForPreferredSource,
     protectingPreferredSource,
@@ -181,8 +189,9 @@ export function useAutoFire(args: {
       const quorumReached =
         addonQuorum.total > 0 && addonQuorum.settled / addonQuorum.total >= QUORUM_RATIO;
 
-      const instantTopFloor = floorEligible && topLangOk && sinceFirst >= baselineSettleMs;
-      const quorumFloor = quorumReached && topLangOk && sinceFirst >= AUTO_SETTLE_MS;
+      const ready = topLangOk && !waitsForOwn(top);
+      const instantTopFloor = floorEligible && ready && sinceFirst >= baselineSettleMs;
+      const quorumFloor = quorumReached && ready && sinceFirst >= AUTO_SETTLE_MS;
       const capElapsed = pipelineStartedAt != null && sinceStart >= QUORUM_CAP_MS;
 
       if (instantTopFloor || quorumFloor || capElapsed) setAutoSettleReady(true);
@@ -220,6 +229,8 @@ export function useAutoFire(args: {
     episode,
     season,
     preferredLangs,
+    preferredSourceMatched,
+    hostSource,
     setAutoSettleReady,
   ]);
 
@@ -300,6 +311,7 @@ export function useAutoFire(args: {
     setAutoCancelled,
     onPlay,
     highConfidenceTick,
+    addonQuorum.ownPending,
     waitingForHostSource,
     waitingForPreferredSource,
     protectingPreferredSource,

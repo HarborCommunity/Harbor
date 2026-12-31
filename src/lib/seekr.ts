@@ -67,8 +67,9 @@ function tmdbFrom(value?: string | null): number | null {
 export function seekrQueryFor(input: SeekrStartInput): string | null {
   const durationMs = Math.round(input.durationSec * 1000);
   if (!Number.isFinite(durationMs) || durationMs <= 0) return null;
-  const imdb = imdbFrom(input.imdbId) ?? imdbFrom(input.metaId);
-  const tmdb = tmdbFrom(input.metaId) ?? tmdbFrom(input.imdbId);
+  const given = input.imdbIdVerified === false ? null : input.imdbId;
+  const imdb = imdbFrom(given) ?? imdbFrom(input.metaId);
+  const tmdb = tmdbFrom(input.metaId) ?? tmdbFrom(given);
   const episode = input.episode;
   if (episode) {
     const sourceId = episode.sourceMetaId;

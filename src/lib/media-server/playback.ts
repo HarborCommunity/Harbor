@@ -21,6 +21,7 @@ export function playMethod(direct: boolean): string {
 export function mediaServerPlayerSrc(args: {
   meta: Meta;
   imdbId?: string;
+  imdbIdVerified?: boolean;
   episode?: PlayEpisode;
   connection: MediaServerConnection;
   item: MediaServerItem;
@@ -31,6 +32,7 @@ export function mediaServerPlayerSrc(args: {
   return {
     meta,
     imdbId,
+    imdbIdVerified: args.imdbIdVerified,
     episode,
     episodeEnd: version?.episodeEnd ?? item.identity.episodeEnd,
     episodeSpan:
@@ -70,6 +72,7 @@ export function mediaServerPlayerSrc(args: {
 export async function createMediaServerPlayerSrc(args: {
   meta: Meta;
   imdbId?: string;
+  imdbIdVerified?: boolean;
   episode?: PlayEpisode;
   connection: MediaServerConnection;
   item: MediaServerItem;

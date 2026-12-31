@@ -10,7 +10,7 @@ import type { LocalEntry } from "@/lib/local-library";
 import { findLocalEpisodeVersions, findLocalMovieVersions } from "@/lib/local-library/versions";
 import { mediaServerConnections } from "@/lib/media-server/connections";
 import { mediaServerItems } from "@/lib/media-server/index-store";
-import { matchingServerItems, serverPlayableCopies } from "@/lib/media-server/selectors";
+import { serverCopiesOf } from "@/lib/media-server/playback-target";
 import type {
   MediaServerConnection,
   MediaServerItem,
@@ -25,6 +25,8 @@ import {
 import { readSeasonLock } from "@/lib/season-lock";
 import { useSettings } from "@/lib/settings";
 import type { PipelineResult } from "@/lib/streams/pipeline";
+import { onlyNameKnown, shownByName } from "@/lib/streams/title-imdb-lookup";
+import { withSavedOrigin } from "@/lib/title-origin";
 import type { ScoredStream } from "@/lib/streams/types";
 import { useTogether } from "@/lib/together/provider";
 import { hostSourceMatchesMedia } from "@/lib/together/room-derive";
@@ -68,6 +70,9 @@ export type BpStreams = BpStreamFilters & {
   debrids: DebridStore[];
   imdbId: string | null;
   imdbIdVerified: boolean;
+  /** Only its name tells which title this is. */
+  titleUnsure: boolean;
+  foundByName: boolean;
   isAnime: boolean;
   localFiles: LocalEntry[];
   homeServerCopies: PlayableCopy[];
@@ -84,13 +89,14 @@ export type BpStreams = BpStreamFilters & {
 };
 
 export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpStreams {
-  const { meta, episode } = params;
+  const { episode } = params;
+  const meta = useMemo(() => withSavedOrigin(params.meta), [params.meta]);
   const { settings } = useSettings();
   const { authKey } = useAuth();
   const debrids = useDebridClients();
   const { addons } = useAddons(authKey, settings);
-  const resolvedImdb = useImdbId(meta, settings.tmdbKey);
-  const streamIds = useStreamIds(meta, episode, resolvedImdb.id);
+  const resolvedImdb = useImdbId(meta, settings.tmdbKey, { addons, episode });
+  const streamIds = useStreamIds(meta, episode, resolvedImdb.id, resolvedImdb.pending);
   const animeTitles = useAnimeAltTitles(meta);
   const { hostSource, snapshot: roomSnapshot, clientId } = useTogether();
   const [strictMode, setStrictMode] = useState(settings.streamFilterLevel === "strict");
@@ -117,6 +123,8 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     meta,
     episode,
     imdbId: resolvedImdb.id,
+    imdbIdVerified: resolvedImdb.verified,
+    lookingUp: resolvedImdb.pending,
     streamIds,
     addons,
     debrids,
@@ -248,14 +256,16 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     addonLogoFor,
   });
 
+  // A guessed id could offer the file of another title.
+  const knownImdbId = resolvedImdb.verified ? resolvedImdb.id : null;
   const localFiles = useMemo(() => {
     const m = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
     const tmdbId = m ? parseInt(m[1], 10) : null;
-    if (tmdbId == null && !resolvedImdb.id) return [];
+    if (tmdbId == null && !knownImdbId) return [];
     return episode
-      ? findLocalEpisodeVersions(episode.season, episode.episode, tmdbId, resolvedImdb.id)
-      : findLocalMovieVersions(tmdbId, resolvedImdb.id);
-  }, [meta.id, resolvedImdb.id, episode]);
+      ? findLocalEpisodeVersions(episode.season, episode.episode, tmdbId, knownImdbId)
+      : findLocalMovieVersions(tmdbId, knownImdbId);
+  }, [meta.id, knownImdbId, episode]);
 
   const [homeServerState, setHomeServerState] = useState<{
     copies: PlayableCopy[];
@@ -267,26 +277,17 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
   useEffect(() => {
     let cancelled = false;
     setHomeServersLoaded(false);
-    const match = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
-    const identity = {
-      tmdbId: match ? Number(match[1]) : undefined,
-      imdbId: resolvedImdb.id ?? (meta.id.startsWith("tt") ? meta.id : undefined),
-    };
     void mediaServerItems().then((indexed) => {
       if (cancelled) return;
       const connections = mediaServerConnections();
-      const items = matchingServerItems(
-        indexed,
-        identity,
-        episode ? "series" : "movie",
-        episode?.season,
-        episode?.episode,
-      );
-      setHomeServerState({
-        copies: serverPlayableCopies(items, connections),
-        connections,
-        items,
+      const { items, copies } = serverCopiesOf(indexed, connections, {
+        metaId: meta.id,
+        imdbId: resolvedImdb.id,
+        series: !!episode,
+        season: episode?.season,
+        episode: episode?.episode,
       });
+      setHomeServerState({ copies, connections, items });
       setHomeServersLoaded(true);
     });
     return () => {
@@ -295,7 +296,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
   }, [meta.id, resolvedImdb.id, episode?.season, episode?.episode]);
 
   const pendingAddonCount = useMemo(() => {
-    if (!addons || pipelineDone) return 0;
+    if (!addons || !streamIds || pipelineDone) return 0;
     const returned = new Set((result?.picker.all ?? []).map((s) => s.addonId));
     return addons.filter((a) => {
       const id = a.manifest?.id;
@@ -305,7 +306,7 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
       );
       return hasStream && !returned.has(id);
     }).length;
-  }, [addons, pipelineDone, result]);
+  }, [addons, streamIds, pipelineDone, result]);
 
   return {
     ...filters,
@@ -334,6 +335,8 @@ export function useBpStreams(params: { meta: Meta; episode?: PlayEpisode }): BpS
     debrids,
     imdbId: resolvedImdb.id,
     imdbIdVerified: resolvedImdb.verified,
+    titleUnsure: onlyNameKnown(meta),
+    foundByName: shownByName(meta, filters.listed),
     isAnime,
     localFiles,
     homeServerCopies: homeServerState.copies,

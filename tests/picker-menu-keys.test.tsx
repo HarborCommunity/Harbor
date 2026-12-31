@@ -273,3 +273,17 @@ test("the window says that nothing played only when something was tried", async 
   }
   assert.equal(new Set(said).size, 3);
 });
+
+test("the popup asks for a bug report only when something failed", async () => {
+  const buttons = async (tried: number, found: number) => {
+    const popup = { meta: FILM, tried, found, onBrowseManually: none, onBack: none };
+    const page = await renderElement(<AutoExhaustedModal {...popup} />);
+    const names = [...document.querySelectorAll("button")].map((b) => b.textContent);
+    await page.unmount();
+    return names.includes("Report a bug");
+  };
+  assert.deepEqual(
+    [await buttons(3, 3), await buttons(0, 0), await buttons(0, 3)],
+    [true, true, false],
+  );
+});

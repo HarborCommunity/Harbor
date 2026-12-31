@@ -144,6 +144,7 @@ async function withApp(
   });
   const navigation = load("src/lib/view.tsx", {
     "./picker-return": pickerReturn,
+    "./title-origin": { withSavedOrigin: (meta: unknown) => meta },
     "./player/docked-navigation": dockedNavigation,
     "./back-intercept": back,
     "./settings": { useSettings: () => ({ settings: {} }) },

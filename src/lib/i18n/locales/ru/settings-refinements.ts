@@ -176,8 +176,8 @@ const settingsRefinements: Record<string, string> = {
     "Выберите, для каких видео использовать сглаживание движения. Для применения перезапустите воспроизведение.",
   "Choose your home layout, previews, and language for titles.":
     "Выберите макет главной страницы, предпросмотры и язык названий.",
-  "Cinemeta supplies titles and descriptions. Turn it off when an installed metadata addon supplies them instead.":
-    "Cinemeta предоставляет названия и описания. Отключите его, если их предоставляет установленное дополнение метаданных.",
+  "Cinemeta supplies titles and descriptions. Harbor also looks up titles there that only an addon knows, so that other addons can find sources for them. Turn it off when an installed metadata addon supplies titles and descriptions instead.":
+    "Cinemeta предоставляет названия и описания. Harbor также ищет там произведения, которые знают только дополнения, чтобы другие дополнения могли найти для них источники. Отключите его, если названия и описания предоставляет установленное дополнение метаданных.",
   "Claim your @handle, share your themes, and make a profile of your own.":
     "Выберите свой @псевдоним, делитесь темами и создайте собственный профиль.",
   "Clear code": "Очистить код",

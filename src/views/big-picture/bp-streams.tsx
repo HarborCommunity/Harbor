@@ -1,3 +1,4 @@
+import { COPY_FOUND_BY_NAME, FOUND_BY_NAME } from "@/lib/streams/title-imdb-lookup";
 import type { PlaybackContinuation } from "@/lib/playback-history";
 import type { RemotePlayback } from "@/lib/remote/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -203,6 +204,7 @@ export function BpStreams({
     s.imdbId,
     s.imdbIdVerified,
   );
+  const hasGuessedCopies = !s.imdbIdVerified && homeServerCopies.some((copy) => copy.byImdbOnly);
 
   const playHomeServer = useCallback(
     async (copy: (typeof homeServerCopies)[number]) => {
@@ -217,6 +219,7 @@ export function BpStreams({
           await createMediaServerPlayerSrc({
             meta,
             imdbId: s.imdbId ?? undefined,
+            imdbIdVerified: s.imdbIdVerified,
             episode,
             connection,
             item,
@@ -227,7 +230,16 @@ export function BpStreams({
         setHomeServerError(true);
       }
     },
-    [episode, homeServerCopies, meta, play, s.homeServerConnections, s.homeServerItems, s.imdbId],
+    [
+      episode,
+      homeServerCopies,
+      meta,
+      play,
+      s.homeServerConnections,
+      s.homeServerItems,
+      s.imdbId,
+      s.imdbIdVerified,
+    ],
   );
 
   const preferredSourceFired = useRef(false);
@@ -453,6 +465,9 @@ export function BpStreams({
           tone="info"
         />
       )}
+      {(s.foundByName || hasGuessedCopies) && (
+        <BpStreamsBanner text={t(s.foundByName ? FOUND_BY_NAME : COPY_FOUND_BY_NAME)} tone="info" />
+      )}
       {s.filterFellBack && s.activeFilterId != null && (
         <BpStreamsBanner
           text={t("No sources match your filter. Showing all sources.")}
@@ -592,6 +607,7 @@ export function BpStreams({
           title={meta.name}
           episode={episode}
           triedCount={play.autoTriedCount}
+          foundCount={s.total + homeServerCopies.length}
           onBrowse={play.browseManually}
           onBack={onClose}
         />
