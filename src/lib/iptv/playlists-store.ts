@@ -140,6 +140,18 @@ export function adoptLegacyPlaylists(legacy: StoredPlaylist[]): boolean {
   return writePlaylists([...merged.values()]);
 }
 
+/**
+ * The lists in `raw`, or null when it holds none. An entry without an id is left out, and one without an
+ * address gets an empty one: Harbor would fall over either at every start.
+ */
+function listsIn(raw: string): StoredPlaylist[] | null {
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) return null;
+  return parsed
+    .filter((entry: StoredPlaylist | null) => typeof entry?.id === "string")
+    .map((entry) => (typeof entry.url === "string" ? entry : { ...entry, url: "" }));
+}
+
 export function readPlaylists(): StoredPlaylist[] {
   hydrated = true;
   ensureMigrated();
@@ -147,15 +159,15 @@ export function readPlaylists(): StoredPlaylist[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw == null) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
+    const lists = listsIn(raw);
+    if (!lists) return [];
     const credRaw = getSecret(IPTV_CREDENTIALS_KEY);
     const signature = `${credRaw ?? ""}\n${raw}`;
     if (signature !== cacheSignature) {
-      cache = joinCredentials(parsed as StoredPlaylist[], parseCredentials(credRaw));
+      cache = joinCredentials(lists, parseCredentials(credRaw));
       cacheSignature = signature;
     }
-    if (canHoldCredentials() && hasPlaintextCredentials(parsed as StoredPlaylist[])) {
+    if (canHoldCredentials() && hasPlaintextCredentials(lists)) {
       persistLists(cache);
     }
     return cache;
@@ -211,7 +223,7 @@ function ensureSubscribed(): void {
     if (!hydrated) return;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw == null || !hasPlaintextCredentials(JSON.parse(raw) as StoredPlaylist[])) return;
+      if (raw == null || !hasPlaintextCredentials(listsIn(raw) ?? [])) return;
     } catch {
       return;
     }
@@ -223,12 +235,9 @@ function readStoredLists(): StoredPlaylist[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw == null) return cache;
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return cache;
-    return joinCredentials(
-      parsed as StoredPlaylist[],
-      parseCredentials(getSecret(IPTV_CREDENTIALS_KEY)),
-    );
+    const lists = listsIn(raw);
+    if (!lists) return cache;
+    return joinCredentials(lists, parseCredentials(getSecret(IPTV_CREDENTIALS_KEY)));
   } catch {
     return cache;
   }

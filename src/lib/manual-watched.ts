@@ -155,8 +155,11 @@ function loadMeta(): Record<string, ManualWatchedMeta> {
   try {
     const raw = localStorage.getItem(storeKey("meta"));
     const parsed = raw ? JSON.parse(raw) : {};
-    metaCache =
-      parsed && typeof parsed === "object" ? (parsed as Record<string, ManualWatchedMeta>) : {};
+    const all = Object.entries((parsed ?? {}) as Record<string, ManualWatchedMeta | null>);
+    // Home reads this at every start and would fall over a title without a name.
+    metaCache = Object.fromEntries(
+      all.filter((one): one is [string, ManualWatchedMeta] => typeof one[1]?.name === "string"),
+    );
   } catch {
     metaCache = {};
   }

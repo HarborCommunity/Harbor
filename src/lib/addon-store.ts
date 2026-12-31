@@ -317,7 +317,9 @@ export function loadInstalled(): InstalledAddon[] {
   const raw = localStorage.getItem(storeKey("installed"));
   if (!raw) return [];
   try {
-    return JSON.parse(raw) as InstalledAddon[];
+    // The Settings and every page that asks add-ons read this: something broken in it stops none of them.
+    const all: (InstalledAddon | null)[] = JSON.parse(raw);
+    return all.filter((one): one is InstalledAddon => typeof one?.transportUrl === "string");
   } catch {
     return [];
   }

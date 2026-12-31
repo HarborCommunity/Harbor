@@ -25,7 +25,10 @@ function load(): Record<string, ChannelStat> {
   try {
     const raw = localStorage.getItem(KEY);
     const parsed = raw ? JSON.parse(raw) : {};
-    cache = parsed && typeof parsed === "object" ? (parsed as Record<string, ChannelStat>) : {};
+    const all = Object.entries((parsed ?? {}) as Record<string, ChannelStat | null>);
+    cache = Object.fromEntries(
+      all.filter((one): one is [string, ChannelStat] => typeof one[1]?.id === "string"),
+    );
   } catch {
     cache = {};
   }
