@@ -1,3 +1,4 @@
+import { compareTitles } from "@/lib/compare-titles";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allowFsPaths, localLibraryPaths } from "@/lib/fs-scope";
 import {
@@ -131,7 +132,7 @@ export function useLocalScan({
     for (const e of items) if (e.folder) counts.set(e.folder, (counts.get(e.folder) ?? 0) + 1);
     return [...counts.entries()]
       .map(([path, count]) => ({ path, count }))
-      .sort((a, b) => a.path.localeCompare(b.path, undefined, { sensitivity: "base" }));
+      .sort((a, b) => compareTitles(a.path, b.path));
   }, [items]);
 
   useEffect(() => {

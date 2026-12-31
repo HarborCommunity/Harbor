@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sortGroups, sortOwned, sortedGroups } from "./helpers/library-sorting.mjs";
+import { sortGroups, sortItems, sortOwned, sortedGroups } from "./helpers/library-sorting.mjs";
 
 const titles = ["Été", "A 2", "ete", "A 10", "", "ß", "SS", "東京", "Å", "a"];
 const compare = (a, b) => (a ?? "").localeCompare(b ?? "", undefined, { sensitivity: "base" });
@@ -37,3 +37,12 @@ for (const dir of ["asc", "desc"]) {
     assert.deepEqual(sortGroups(groups, "added", "desc"), [...groups].reverse());
   });
 }
+
+test("curated lists preserve ties, nonnumeric title order and missing titles", () => {
+  const items = Object.freeze([...titles, undefined].map((title, id) => ({ title, id })));
+  assert.deepEqual(
+    sortItems(items, "title"),
+    [...items].sort((a, b) => compare(a.title, b.title)),
+  );
+  assert.equal(sortItems(items, "order"), items);
+});

@@ -1,3 +1,4 @@
+import { compareTitles } from "@/lib/compare-titles";
 import {
   ArrowDownUp,
   ArrowDownWideNarrow,
@@ -29,11 +30,9 @@ function groupSortEntry(g: LocalGroup): { entry: LocalEntry; added: number } {
 
 export function sortGroups(groups: LocalGroup[], key: LocalSortKey, dir: SortDir): LocalGroup[] {
   const mul = dir === "asc" ? 1 : -1;
-  const compare =
-    key === "title" ? new Intl.Collator(undefined, { sensitivity: "base" }).compare : null;
   const decorated = groups.map((g) => ({ g, ...groupSortEntry(g) }));
   decorated.sort((a, b) => {
-    if (compare) return mul * compare(a.entry.title ?? "", b.entry.title ?? "");
+    if (key === "title") return mul * compareTitles(a.entry.title, b.entry.title);
     if (key === "runtime") {
       const ra = a.g.kind === "show" ? 0 : 1;
       const rb = b.g.kind === "show" ? 0 : 1;

@@ -1,3 +1,4 @@
+import { compareTitles } from "../src/lib/compare-titles";
 import "./_localstorage-stub.ts";
 import "./_indexeddb-stub.ts";
 import assert from "node:assert/strict";
@@ -29,6 +30,7 @@ const FOLDER = "D:\\Films";
 
 function view(files = [{ path: PATH, filename: "Dune.mkv", size: 9_000 }]) {
   const hook = hookHarness("src/views/library/local-tab/use-local-scan.ts", "useLocalScan", {
+    "@/lib/compare-titles": { compareTitles },
     "@/lib/fs-scope": { allowFsPaths: async () => {}, localLibraryPaths: () => [] },
     "@/lib/local-library": library,
     "@/lib/local-library/sidecars": { clearSidecarCache() {}, countNfoFor: async () => 0 },
