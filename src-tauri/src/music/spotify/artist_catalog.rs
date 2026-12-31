@@ -29,6 +29,16 @@ fn offset(cursor: Option<&str>, artist: &str) -> Result<usize, String> {
     Ok(cursor.offset)
 }
 
+/// Only what the artist released, without the albums of others that they appear on.
+fn albums_query(at: usize, market: String) -> [(&'static str, String); 4] {
+    [
+        ("limit", "10".to_string()),
+        ("offset", at.to_string()),
+        ("include_groups", "album,single,compilation".to_string()),
+        ("market", market),
+    ]
+}
+
 pub async fn load(
     state: &SpotifyState,
     artist: &MusicArtistRef,
@@ -64,15 +74,7 @@ pub async fn load(
         state.http(),
         &token,
         &path,
-        &[
-            ("limit", "10".to_string()),
-            ("offset", at.to_string()),
-            (
-                "include_groups",
-                "album,single,appears_on,compilation".to_string(),
-            ),
-            ("market", state.market()),
-        ],
+        &albums_query(at, state.market()),
     )
     .await?;
     let albums = body
@@ -105,6 +107,20 @@ pub async fn load(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn albums_of_others_are_not_asked_for() {
+        let query = albums_query(20, "GR".to_string());
+        let groups: Vec<_> = query
+            .iter()
+            .filter(|(name, _)| *name == "include_groups")
+            .flat_map(|(_, value)| value.split(','))
+            .collect();
+        assert_eq!(groups, ["album", "single", "compilation"]);
+        for (name, value) in [("limit", "10"), ("offset", "20"), ("market", "GR")] {
+            assert!(query.contains(&(name, value.to_string())), "{name}");
+        }
+    }
+
     #[test]
     fn album_cursor_is_bound_to_artist_and_collection() {
         assert_eq!(offset(None, "artist").unwrap(), 0);
