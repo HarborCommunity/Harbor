@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { NavGlyph } from "../src/components/icons/nav-glyph";
 import { MusicGlyph } from "../src/components/icons/music-glyph";
 import { UiIcon } from "../src/components/ui-icon";
+import { turns } from "./helpers/flaky-service.ts";
 
 test("navigation and player SVGs survive parent updates and change with their icon", async () => {
   const saved = Object.getOwnPropertyDescriptors(globalThis);
@@ -38,7 +39,8 @@ test("navigation and player SVGs survive parent updates and change with their ic
     assert.ok(children.every((child) => !main.contains(child)));
   } finally {
     root.unmount();
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    // React finishes in turns of its own, and still reads the window then.
+    await turns();
     for (const key of ["window", "document"]) {
       if (saved[key]) Object.defineProperty(globalThis, key, saved[key]);
       else Reflect.deleteProperty(globalThis, key);
