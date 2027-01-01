@@ -52,6 +52,7 @@ mod thumb_cache;
 mod torrent_engine;
 mod transcode;
 mod processor;
+mod pending_file;
 mod web_server;
 
 // Desktop-only. Each of these either drives a window, drives a tray or menu,
@@ -71,6 +72,8 @@ mod browser;
 mod browser_args;
 #[cfg(desktop)]
 mod native_module;
+#[cfg(all(windows, any(test, not(debug_assertions))))]
+mod start_lock;
 #[cfg(desktop)]
 mod startup_trace;
 #[cfg(desktop)]
@@ -993,16 +996,12 @@ fn media_file_from_args(args: &[String]) -> Option<String> {
     None
 }
 
-static PENDING_OPEN_FILE: std::sync::OnceLock<std::sync::Mutex<Option<String>>> =
-    std::sync::OnceLock::new();
-
-fn pending_open_file() -> &'static std::sync::Mutex<Option<String>> {
-    PENDING_OPEN_FILE.get_or_init(|| std::sync::Mutex::new(None))
-}
+static PENDING_FILE: std::sync::Mutex<pending_file::PendingFile> =
+    std::sync::Mutex::new(pending_file::PendingFile::new());
 
 #[tauri::command]
 fn harbor_take_pending_file() -> Option<String> {
-    pending_open_file().lock().ok().and_then(|mut g| g.take())
+    PENDING_FILE.lock().ok().and_then(|mut file| file.take())
 }
 
 // Android runs an entirely separate builder in `mobile.rs`. Desktop keeps this
@@ -1044,8 +1043,8 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
     if !cfg!(feature = "context-review") {
         let args: Vec<String> = std::env::args().skip(1).collect();
         if let Some(p) = media_file_from_args(&args) {
-            if let Ok(mut g) = pending_open_file().lock() {
-                *g = Some(p);
+            if let Ok(mut file) = PENDING_FILE.lock() {
+                file.arrive(p);
             }
         }
     }
@@ -1075,17 +1074,22 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
     let dvr_state = dvr::DvrState::new();
     let multiview_state = multiview::MultiviewState::new();
     let modal_overlay_state = modal_overlay::ModalOverlayState::new();
+    #[cfg(all(windows, not(debug_assertions)))]
+    let start_lock = start_lock::StartLock::take(&context.config().identifier);
     let app_builder = tauri::Builder::default();
     // Dev builds can run alongside installed Harbor and other dev instances.
     #[cfg(not(debug_assertions))]
     let app_builder = app_builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
         use tauri::{Emitter, Manager};
         if let Some(w) = app.get_webview_window("main") {
-            let _ = w.show();
-            let _ = w.unminimize();
-            let _ = w.set_focus();
-            #[cfg(windows)]
-            force_show_foreground(&w);
+            // While Harbor starts, its window comes by itself as soon as there is something in it.
+            if startup_trace::window_shown() {
+                let _ = w.show();
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+                #[cfg(windows)]
+                force_show_foreground(&w);
+            }
         } else {
             eprintln!("[harbor::single-instance] no main window to focus, releasing the lock");
             app.exit(0);
@@ -1098,7 +1102,10 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
             let _ = app.emit("harbor:stremio-deeplink", url.clone());
         }
         if let Some(path) = media_file_from_args(&args) {
-            let _ = app.emit("harbor:open-file", path);
+            let now = PENDING_FILE.lock().ok().and_then(|mut file| file.arrive(path));
+            if let Some(path) = now {
+                let _ = app.emit("harbor:open-file", path);
+            }
         }
     }));
     let app_builder = app_builder
@@ -1189,6 +1196,9 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
             }
         })
         .setup(move |app| {
+            // The main window is there: a second Harbor can bring it to the front now.
+            #[cfg(all(windows, not(debug_assertions)))]
+            drop(start_lock);
             #[cfg(windows)]
             if let Err(error) = native_context_menu::install(app.handle()) {
                 eprintln!("[harbor::context-menu] install failed: {error}");
@@ -1337,6 +1347,8 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
                     } else if !CLOSE_IN_PROGRESS.swap(true, std::sync::atomic::Ordering::SeqCst) {
                         use tauri::Emitter;
                         api.prevent_close();
+                        #[cfg(all(windows, not(debug_assertions)))]
+                        start_lock::hold_until_gone(&window.app_handle().config().identifier);
                         CLOSE_FLUSH_DONE.store(false, std::sync::atomic::Ordering::SeqCst);
                         let _ = window.emit("harbor://app-closing", ());
                         let w = window.clone();
@@ -2432,6 +2444,8 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
                 if !SHUTDOWN_FINISHED.load(std::sync::atomic::Ordering::SeqCst) {
                     api.prevent_exit();
                     if !SHUTDOWN_STARTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                        #[cfg(all(windows, not(debug_assertions)))]
+                        start_lock::hold_until_gone(&app_handle.config().identifier);
                         teardown_then_exit(app_handle, code.unwrap_or(0));
                     }
                 }
