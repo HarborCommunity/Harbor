@@ -215,86 +215,44 @@ export async function buildCinemetaRows(answers: Answers = new Map()) {
   return { rows, hero, heroRows, ...counts };
 }
 
-export async function buildAnimeHomeRows(): Promise<HomeRow[]> {
-  const cleanMetas = (list: Meta[]): Meta[] =>
-    list.map((m) => {
+const animeLists = () => [
+  { key: "anime-airing", name: "Trending Anime", list: jikanTopAiring },
+  { key: "anime-new", name: "New Anime Releases", list: jikanNewReleases },
+  { key: "anime-popular", name: "Popular Anime", list: jikanTopPopular },
+  { key: "anime-upcoming", name: "Upcoming Anime", list: jikanUpcoming },
+];
+
+function animeRows(pages: Meta[][][]): HomeRow[] {
+  return animeLists().flatMap(({ key, name }, at) => {
+    const metas = new Map<string, Meta>();
+    for (const m of pages.flatMap((lists) => lists[at])) {
       const cleaned = stripFranchiseSuffix(m.name);
-      return cleaned === m.name ? m : { ...m, name: cleaned };
-    });
-  const fetchMany = async (
-    fn: (page: number) => Promise<Meta[]>,
-    pages: number,
-  ): Promise<Meta[]> => {
-    const results = await Promise.all(
-      Array.from({ length: pages }, (_, i) => fn(i + 1).catch(() => [] as Meta[])),
-    );
-    const seen = new Set<string>();
-    const out: Meta[] = [];
-    for (const list of results) {
-      for (const m of list) {
-        if (seen.has(m.id)) continue;
-        seen.add(m.id);
-        out.push(m);
-      }
+      if (!metas.has(m.id)) metas.set(m.id, cleaned === m.name ? m : { ...m, name: cleaned });
     }
-    return out;
-  };
-  try {
-    const [airing, newest, popular, upcoming] = await Promise.all([
-      fetchMany(jikanTopAiring, 3),
-      fetchMany(jikanNewReleases, 3),
-      fetchMany(jikanTopPopular, 3),
-      fetchMany(jikanUpcoming, 3),
-    ]);
-    const out: HomeRow[] = [];
-    if (airing.length >= 6) {
-      out.push({
-        key: "anime-airing",
-        type: "series",
-        name: "Trending Anime",
-        metas: cleanMetas(airing).slice(0, 60),
-        page: 3,
-        hasMore: false,
-        noDedup: true,
-      });
-    }
-    if (newest.length >= 6) {
-      out.push({
-        key: "anime-new",
-        type: "series",
-        name: "New Anime Releases",
-        metas: cleanMetas(newest).slice(0, 60),
-        page: 3,
-        hasMore: false,
-        noDedup: true,
-      });
-    }
-    if (popular.length >= 6) {
-      out.push({
-        key: "anime-popular",
-        type: "series",
-        name: "Popular Anime",
-        metas: cleanMetas(popular).slice(0, 60),
-        page: 3,
-        hasMore: false,
-        noDedup: true,
-      });
-    }
-    if (upcoming.length >= 6) {
-      out.push({
-        key: "anime-upcoming",
-        type: "series",
-        name: "Upcoming Anime",
-        metas: cleanMetas(upcoming).slice(0, 60),
-        page: 3,
-        hasMore: false,
-        noDedup: true,
-      });
-    }
-    return out;
-  } catch {
-    return [];
-  }
+    if (metas.size < 6) return [];
+    return {
+      key,
+      type: "series",
+      name,
+      metas: [...metas.values()].slice(0, 60),
+      page: 3,
+      hasMore: false,
+      noDedup: true,
+    };
+  });
+}
+
+/**
+ * The service takes only one question after another, twice a second. So the first page of every
+ * row is asked for before the rest, and `early` gets the rows as soon as those are there.
+ */
+export async function buildAnimeHomeRows(early?: (rows: HomeRow[]) => void): Promise<HomeRow[]> {
+  const known = animeLists().every(({ list }) => [1, 2, 3].every((page) => list.peek(page)));
+  const pages = [1, 2, 3].map((page) =>
+    Promise.all(animeLists().map(({ list }) => list(page).catch(() => [] as Meta[]))),
+  );
+  if (early && !known) early(animeRows([await pages[0]]));
+  return animeRows(await Promise.all(pages));
 }
 
 const STREAMING_SERVICE_PATTERNS = [

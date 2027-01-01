@@ -14,9 +14,12 @@ const ARM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const ARM_TIMEOUT_MS = 3500;
 const ARM_CONCURRENCY = 8;
+/** So many the service takes in one question. */
+const ARM_BATCH = 100;
 
 type ArmEntry = { kitsu?: number; anilist?: number; t: number };
 type ArmCache = Record<string, ArmEntry>;
+type ArmIds = { myanimelist?: number; kitsu?: number; anilist?: number };
 
 function readCache(): ArmCache {
   try {
@@ -47,44 +50,49 @@ function armRemember(malId: number, entry: ArmEntry) {
   armFlushTimer = window.setTimeout(() => writeCache(armMem), 600);
 }
 
-async function armLookup(malId: number): Promise<ArmEntry | null> {
+function armKnown(malId: number): ArmEntry | undefined {
   const hit = armMem[malId];
-  if (hit && Date.now() - hit.t < ARM_TTL_MS) return hit;
-  if (armFailures.has(String(malId))) return null;
-  return armRequests.schedule(String(malId), async () => {
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), ARM_TIMEOUT_MS);
-    try {
-      const r = await safeFetch(`${ARM}?source=myanimelist&id=${malId}`, { signal: ac.signal });
-      if (!r.ok && r.status !== 404) throw new Error("relations unavailable");
-      const j = r.ok ? await r.json() : null;
-      const entry: ArmEntry = { kitsu: j?.kitsu, anilist: j?.anilist, t: Date.now() };
-      armRemember(malId, entry);
-      return entry;
-    } catch {
-      armFailures.add(String(malId));
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  });
+  return hit && Date.now() - hit.t < ARM_TTL_MS ? hit : undefined;
 }
 
-// All catalog pages share the request budget. A batch of rows can otherwise
-// open eight requests per row and compete with visible artwork.
-export async function armKitsuIds(malIds: number[]): Promise<Map<number, number>> {
-  const out = new Map<number, number>();
-  if (malIds.length === 0) return out;
-  let at = 0;
-  const worker = async () => {
-    while (at < malIds.length) {
-      const malId = malIds[at++];
-      const arm = await armLookup(malId);
-      if (arm?.kitsu) out.set(malId, arm.kitsu);
+/** One question for all of them. What the service does not know is remembered without an id. */
+async function armAsk(malIds: number[]): Promise<void> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), ARM_TIMEOUT_MS);
+  try {
+    const r = await safeFetch(ARM, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(malIds.map((id) => ({ myanimelist: id }))),
+      signal: ac.signal,
+    });
+    const found: unknown = r.ok ? await r.json() : null;
+    if (!Array.isArray(found)) throw new Error("relations unavailable");
+    const byMal = new Map((found as (ArmIds | null)[]).map((ids) => [ids?.myanimelist, ids]));
+    for (const id of malIds) {
+      const ids = byMal.get(id);
+      armRemember(id, { kitsu: ids?.kitsu, anilist: ids?.anilist, t: Date.now() });
     }
-  };
-  const lanes = Math.min(ARM_CONCURRENCY, malIds.length);
-  await Promise.all(Array.from({ length: lanes }, worker));
+  } catch {
+    for (const id of malIds) armFailures.add(String(id));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// A page of 25 titles used to be 25 questions, and Home waits for twelve pages before it shows
+// its anime rows.
+export async function armKitsuIds(malIds: number[]): Promise<Map<number, number>> {
+  const unknown = malIds.filter((id) => !armKnown(id) && !armFailures.has(String(id)));
+  const parts: number[][] = [];
+  for (let at = 0; at < unknown.length; at += ARM_BATCH)
+    parts.push(unknown.slice(at, at + ARM_BATCH));
+  await Promise.all(parts.map((part) => armRequests.schedule(part.join(), () => armAsk(part))));
+  const out = new Map<number, number>();
+  for (const id of malIds) {
+    const kitsu = armKnown(id)?.kitsu;
+    if (kitsu) out.set(id, kitsu);
+  }
   return out;
 }
 

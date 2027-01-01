@@ -21,7 +21,7 @@ function listRow(key: string, name: string, metas: Meta[]): HomeRow {
 }
 
 function useAsyncRows(
-  build: (() => Promise<HomeRow[]>) | null,
+  build: ((early: (rows: HomeRow[]) => void) => Promise<HomeRow[]>) | null,
   deps: React.DependencyList,
 ): HomeRow[] {
   const [rows, setRows] = useState<HomeRow[]>([]);
@@ -31,10 +31,11 @@ function useAsyncRows(
       return;
     }
     let cancelled = false;
-    build()
-      .then((rs) => {
-        if (!cancelled) setRows(rs);
-      })
+    const show = (rs: HomeRow[]) => {
+      if (!cancelled) setRows(rs);
+    };
+    build(show)
+      .then(show)
       .catch(() => {});
     return () => {
       cancelled = true;
@@ -57,7 +58,7 @@ export function useBpExtraRows(): BpExtraRows {
   const classic = settings.homeMode === "classic";
 
   const animeRows = useAsyncRows(
-    settings.hideContent.anime || classic ? null : () => buildAnimeHomeRows(),
+    settings.hideContent.anime || classic ? null : buildAnimeHomeRows,
     [settings.hideContent.anime, classic],
   );
 
