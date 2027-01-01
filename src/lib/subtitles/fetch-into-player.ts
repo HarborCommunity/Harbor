@@ -19,6 +19,7 @@ import {
   streamMatchDetail,
   type StreamHints,
 } from "./search";
+import { streamHintsOf } from "./stream-hints";
 import type { GeneratedSubtitleGroup, SubResult } from "./types";
 import { prepareRankedSubtitleCandidates, prepareSubtitle } from "./prepare";
 import {
@@ -142,16 +143,6 @@ export type SubtitleFetchDependencies = {
   preflightProbe?: CandidatePreflightProbe;
 };
 
-export function streamHintsOf(src: PlayerSrc): StreamHints {
-  return {
-    release: src.streamRef?.title ?? src.streamRef?.parsedTitle ?? null,
-    source: src.streamRef?.source ?? null,
-    resolution: src.streamRef?.resolution ?? null,
-    season: src.episode?.imdbSeason ?? src.episode?.season ?? null,
-    episode: src.episode?.imdbEpisode ?? src.episode?.episode ?? null,
-  };
-}
-
 function extraCtx(settings: Settings, deep: boolean, hash: boolean, hashOnly: boolean) {
   const enabled = settings.subProvidersEnabled ?? {};
   const wantSubdl = !hashOnly && enabled.subdl === true && !!settings.subdlApiKey;
@@ -241,7 +232,7 @@ export async function fetchSubtitlesIntoPlayer(
 ): Promise<SubFetchResult> {
   const deep = p.deep === true;
   const enabled = p.settings.subProvidersEnabled ?? {};
-  const hints = streamHintsOf(p.src);
+  const hints = streamHintsOf(p.src, p);
   const consumed = new Set<SubResult>();
   const attemptedUrls = new Set(p.skipUrls ?? []);
   let selected: SubResult | null = null;

@@ -1,13 +1,18 @@
-import { subtitleSearchLabel } from "@/lib/subtitles/search-query";
+import {
+  countedLikePlaying,
+  subtitleSearchHints,
+  subtitleSearchLabel,
+} from "@/lib/subtitles/search-query";
 import { Loader2, Search as SearchIcon, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import type { Addon } from "@/lib/addons";
 import { gatherSubtitleAddons } from "@/lib/subtitles/addon-source";
-import { isKnownLanguage, languageName, langScore } from "@/lib/subtitles/language";
+import { languageName, languageTier } from "@/lib/subtitles/language";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import {
   MANUAL_SUBTITLE_TIMEOUTS,
+  deduplicateAndRankSubtitleResults,
   searchSubtitles,
   type SearchOptions,
 } from "@/lib/subtitles/search";
@@ -22,11 +27,14 @@ import {
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { PlayerMenuKeys } from "../menu-keys";
-import { playingSubtitleQuery, useSubtitleContext } from "./subtitle-context-store";
+import {
+  playingSubtitleQuery,
+  useSubtitleContext,
+  type SubtitleContentContext,
+} from "./subtitle-context-store";
 import type { SubtitleMenuProps } from "./types";
 import { isVeryNewRelease } from "./utils";
 import { FilterChip, LangGroup } from "./search-results";
-import type { StreamHints } from "@/lib/subtitles/stream-hints";
 import {
   readSubtitleSearchCacheEntry,
   subtitleSearchCacheKey,
@@ -34,7 +42,6 @@ import {
   type SubtitleSearchCacheEntry,
   type SubtitleSearchCacheScope,
 } from "@/lib/subtitles/search-cache";
-import { mergeSubtitleRows } from "@/lib/subtitles/result-rows";
 import { TargetBar, TitleSuggestDropdown } from "./title-suggest";
 
 type TitleTarget = {
@@ -52,7 +59,16 @@ function isPlayingTarget(a: TitleTarget, b: TitleTarget): boolean {
   );
 }
 
+function hintsFor(target: TitleTarget, playing: SubtitleContentContext | null) {
+  const { imdbId, title, season, episode } = target;
+  return subtitleSearchHints(
+    { imdbId, title, season, episode, ...playingSubtitleQuery(playing) },
+    playing,
+  );
+}
+
 const searchCache = new Map<string, SubtitleSearchCacheEntry>();
+const MAX_CACHED_SEARCHES = 50;
 
 type SavedSearchState = {
   playingKey: string;
@@ -147,27 +163,19 @@ export function SearchSection(
   const lastAutoSearchKey = useRef<string | null>(null);
   const lastAutoTitleKey = useRef<string | null>(null);
   const searchSeq = useRef(0);
+  /** The search a title lookup stands for. Nothing starts by itself while it is the current one. */
+  const lookupSeq = useRef(-1);
   const refineSeq = useRef(0);
   const activeSearch = useRef<Promise<unknown>>(Promise.resolve());
-  const coordsTouchedRef = useRef(false);
   const [pendingSources, setPendingSources] = useState(0);
-  const resultStreamHints = useMemo<StreamHints>(
-    () => ({
-      release:
-        (isPlayingTarget(target, playingTarget)
-          ? (playbackContext?.release ?? playbackContext?.filename)
-          : null) ?? target.title,
-      season: target.season ?? null,
-      episode: target.episode ?? null,
-    }),
+  const resultStreamHints = useMemo(
+    () => hintsFor(target, isPlayingTarget(target, playingTarget) ? playbackContext : null),
     [target, playingTarget, playbackContext],
   );
 
-  const cacheScope = (tgt: TitleTarget): SubtitleSearchCacheScope => {
+  const cacheScope = (): SubtitleSearchCacheScope => {
     const enabled = settings.subProvidersEnabled ?? {};
-    const titleOnly = !tgt.imdbId && Boolean(tgt.title);
-    const wyzie =
-      (titleOnly || enabled.wyzie === true) && Boolean((settings.wyzieApiKey ?? "").trim());
+    const wyzie = enabled.wyzie === true && Boolean((settings.wyzieApiKey ?? "").trim());
     const subdl = enabled.subdl === true && Boolean(settings.subdlApiKey.trim());
     const subsource = enabled.subsource === true && Boolean(settings.subsourceApiKey.trim());
     return {
@@ -186,9 +194,10 @@ export function SearchSection(
 
   const cacheKeyFor = (tgt: TitleTarget, filename?: string | null, withHash = true) =>
     subtitleSearchCacheKey({
+      rankedBy: hintsFor(tgt, isPlayingTarget(tgt, playingTarget) ? playbackContext : null),
       ...tgt,
       filename,
-      scope: cacheScope(tgt),
+      scope: cacheScope(),
       contentIds: isPlayingTarget(tgt, playingTarget)
         ? [
             playbackContext?.stremioId ?? "",
@@ -268,7 +277,7 @@ export function SearchSection(
     await run(tgt, (shownRowsRef.current?.length ?? 0) > 0);
   };
 
-  // `keepRows` searches in the background and merges the list in once, so the rows being read stay put.
+  // `keepRows` searches in the background and merges what it finds in once, so the list changes only one time.
   const runSearch = async (tgt: TitleTarget, keepRows: boolean) => {
     const seq = ++searchSeq.current;
     if (!keepRows) {
@@ -277,11 +286,8 @@ export function SearchSection(
     }
     try {
       const enabled = settings.subProvidersEnabled ?? {};
-      const titleOnly = !tgt.imdbId && !!tgt.title;
-      const wyzie =
-        (titleOnly || enabled.wyzie === true) && Boolean((settings.wyzieApiKey ?? "").trim());
       const playing = isPlayingTarget(tgt, playingTarget) ? playbackContext : null;
-      const scope = cacheScope(tgt);
+      const scope = cacheScope();
       const searchQuery = {
         imdbId: tgt.imdbId || undefined,
         title: tgt.title || undefined,
@@ -294,13 +300,14 @@ export function SearchSection(
       const searchOpts: SearchOptions = {
         ...MANUAL_SUBTITLE_TIMEOUTS,
         providers: {
-          wyzie,
+          wyzie: scope.providers.wyzie,
           addons: enabled.addons ?? true,
           opensubtitles: enabled.opensubtitles ?? true,
         },
         wyzieApiKey: settings.wyzieApiKey || null,
         addons: addons ?? [],
         preferredLangs: settings.preferredSubLangs ?? [],
+        streamHints: hintsFor(tgt, playing),
         extra: {
           userAgent: "Harbor",
           netAllowed: true,
@@ -318,13 +325,23 @@ export function SearchSection(
       };
       const found = await searchSubtitles(searchQuery, searchOpts);
       if (seq !== searchSeq.current) return;
-      const r = keepRows ? mergeSubtitleRows(found, shownRowsRef.current ?? []) : found;
+      const r = keepRows
+        ? deduplicateAndRankSubtitleResults(
+            [...found, ...(shownRowsRef.current ?? [])],
+            searchOpts.preferredLangs,
+            searchOpts.streamHints,
+          )
+        : found;
       showRows(r);
-      if (subtitleSearchResultsMayBeCached(scope, r)) {
-        searchCache.set(cacheKeyFor(tgt, playing?.filename), {
-          results: r,
-          createdAt: Date.now(),
-        });
+      // An empty answer can also mean that no source could be reached, so the next search asks again.
+      if (found.length > 0 && subtitleSearchResultsMayBeCached(scope, r)) {
+        const key = cacheKeyFor(tgt, playing?.filename);
+        // Setting a known key again keeps its place in the map, whose first key is dropped below.
+        searchCache.delete(key);
+        searchCache.set(key, { results: r, createdAt: Date.now() });
+        if (searchCache.size > MAX_CACHED_SEARCHES) {
+          searchCache.delete(searchCache.keys().next().value!);
+        }
       }
       setPendingSources(0);
     } finally {
@@ -333,7 +350,7 @@ export function SearchSection(
   };
 
   useEffect(() => {
-    if (!playbackContext || isOverride || coordsTouchedRef.current) return;
+    if (!playbackContext || isOverride) return;
     const s = playbackContext.searchSeason;
     const e = playbackContext.searchEpisode;
     if (s == null && e == null) return;
@@ -351,10 +368,13 @@ export function SearchSection(
   }, [playbackContext, isOverride, target]);
 
   useEffect(() => {
-    if (addons === null || addonsLoading) return;
-    if (!target.imdbId && !target.title) return;
+    if (addons === null || addonsLoading || lookupSeq.current === searchSeq.current) return;
+    if (!target.imdbId && !target.title) {
+      setLoading(false);
+      return;
+    }
     const playing = isPlayingTarget(target, playingTarget) ? playbackContext : null;
-    const scope = cacheScope(target);
+    const scope = cacheScope();
     const key = cacheKeyFor(target, playing?.filename);
     if (lastAutoSearchKey.current === key) return;
     lastAutoSearchKey.current = key;
@@ -394,9 +414,19 @@ export function SearchSection(
     return () => window.clearTimeout(id);
   }, [query, suggestOpen]);
 
+  /** Leaves the search to the effect above, so a title is asked for once or comes from the cache. */
+  const searchTitle = (next: TitleTarget) => {
+    searchSeq.current += 1;
+    lastAutoSearchKey.current = null;
+    lastAutoTitleKey.current = null;
+    setLoading(true);
+    showRows(null);
+    setTarget(next);
+  };
+
   const pickCandidate = (c: TitleCandidate) => {
     const parsed = parseTitleQuery(query);
-    const next: TitleTarget = {
+    const picked: TitleTarget = {
       imdbId: c.imdbId,
       type: c.type,
       title: c.name,
@@ -404,11 +434,11 @@ export function SearchSection(
       season: c.type === "series" ? (parsed.season ?? target.season ?? 1) : undefined,
       episode: c.type === "series" ? (parsed.episode ?? target.episode ?? 1) : undefined,
     };
-    setTarget(next);
-    setIsOverride(true);
+    const next = countedLikePlaying(picked, playingTarget);
+    searchTitle(next);
+    setIsOverride(!isPlayingTarget(next, playingTarget));
     setQuery(subtitleSearchLabel(next));
     setSuggestOpen(false);
-    void run(next);
   };
 
   const runFromQuery = async () => {
@@ -423,11 +453,13 @@ export function SearchSection(
     showRows(null);
     const lookup = searchTitleCandidates(query, metaImdbId).catch(() => []);
     // The lookup ends in a search of its own, so one waiting to repeat with the file's hash gives up.
-    searchSeq.current += 1;
+    const seq = ++searchSeq.current;
+    lookupSeq.current = seq;
     activeSearch.current = lookup;
     const cands = await lookup;
+    if (seq !== searchSeq.current) return;
     const best = bestCandidate(cands, parsed, metaImdbId);
-    const next: TitleTarget = best
+    const found: TitleTarget = best
       ? {
           imdbId: best.imdbId,
           type: best.type,
@@ -443,27 +475,30 @@ export function SearchSection(
           season: parsed.season,
           episode: parsed.episode,
         };
-    setTarget(next);
-    setIsOverride(true);
-    await run(next);
+    const next = countedLikePlaying(found, playingTarget);
+    searchTitle(next);
+    setIsOverride(!isPlayingTarget(next, playingTarget));
   };
 
   const changeEp = (patch: Partial<Pick<TitleTarget, "season" | "episode">>) => {
-    coordsTouchedRef.current = true;
-    const next = { ...target, ...patch };
-    setTarget(next);
+    const next = countedLikePlaying({ ...target, ...patch }, playingTarget);
+    // The steppers show 1 for a number that is missing, so a press that leaves it at 1 changes nothing.
+    if (
+      (next.season ?? 1) === (target.season ?? 1) &&
+      (next.episode ?? 1) === (target.episode ?? 1)
+    )
+      return;
+    searchTitle(next);
     setQuery(subtitleSearchLabel(next));
     setIsOverride(!isPlayingTarget(next, playingTarget));
     setSuggestOpen(false);
   };
 
   const clearOverride = () => {
-    setTarget(playingTarget);
+    searchTitle(playingTarget);
     setIsOverride(false);
-    coordsTouchedRef.current = false;
     setQuery(subtitleSearchLabel(playingTarget));
     setSuggestOpen(false);
-    void run(playingTarget);
   };
 
   const filtered = useMemo(() => {
@@ -488,15 +523,8 @@ export function SearchSection(
     if (sortBySource) {
       for (const g of out) g.items.sort((a, b) => a.source.localeCompare(b.source));
     }
-    // A translating addon labels its generated entries with a display name (e.g.
-    // "Make Hindi") instead of a language code. Those groups are exactly what the addon
-    // exists for, so keep them near the user's preferred languages instead of leaving
-    // them dead last behind every other language. Order: preferred, generated, rest.
     const preferred = settings.preferredSubLangs ?? [];
-    const tier = (lang: string) =>
-      langScore(lang, preferred) > 0 ? 0 : isKnownLanguage(lang) ? 2 : 1;
-    out.sort((a, b) => tier(a.lang) - tier(b.lang));
-    return out;
+    return out.sort((a, b) => languageTier(a.lang, preferred) - languageTier(b.lang, preferred));
   }, [filtered, sortBySource, settings.preferredSubLangs]);
 
   // A generated translation group picked from the sidebar narrows the list to that group.
@@ -648,7 +676,9 @@ export function SearchSection(
         <p className="px-4 py-3 text-[13px] text-ink-muted">
           {isVeryNewRelease(props.metaReleaseDate)
             ? t("Too new. Subtitles haven't been published yet.")
-            : t("No subtitles found. Try another title above, or adjust the season and episode.")}
+            : target.type === "series"
+              ? t("No subtitles found. Try another title above, or adjust the season and episode.")
+              : t("No subtitles found. Try another title above.")}
         </p>
       )}
       {focusLang && results !== null && (
@@ -677,6 +707,7 @@ export function SearchSection(
             key={lang}
             lang={lang}
             items={items}
+            listKey={JSON.stringify([target, resultStreamHints, hideHI, forcedOnly, sortBySource])}
             defaultOpen={i === 0}
             streamHints={resultStreamHints}
             onAdd={(r) =>

@@ -42,6 +42,7 @@ async function mountPanel(
   resumeId?: string | null,
   pictureSubtitlesOnly = false,
   bigPicture = false,
+  mediaTitle?: string,
 ) {
   const choices: (string | null)[] = [];
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost" });
@@ -71,7 +72,7 @@ async function mountPanel(
   publishSubtitleSearch({
     status: "idle",
     lastAdded: null,
-    hints: null,
+    hints: mediaTitle ? { title: mediaTitle } : null,
     generated: [],
     refresh: () => {},
     dismiss: () => {},
@@ -235,6 +236,18 @@ test("the browser TV menu has no file picker and offers a second slot only for t
     const labels = [...document.querySelectorAll("[data-bp-chip]")].map((el) => el.textContent);
     assert.ok(!labels.includes("Load file"));
     assert.equal(labels.filter((label) => label === "2nd").length, 1);
+  } finally {
+    await panel.close();
+  }
+});
+
+test("a track of the panel is named without the words of the film's title", async () => {
+  const release = "Charlottes.Web.2006.1080p.x264";
+  const tracks = [sub("1", "eng", { external: true, release, title: release })];
+  const panel = await mountPanel(tracks, ["English"], null, false, false, "Charlotte's Web");
+  try {
+    assert.ok(panel.text().includes("1080p · x264"), "the release is not named");
+    assert.ok(!panel.text().includes("WEB-DL"), "a word of the title became its source");
   } finally {
     await panel.close();
   }

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   normalizeSubtitleSearchQuery,
   subtitleProviderQuery,
+  subtitleSearchHints,
 } from "../src/lib/subtitles/search-query.ts";
 import { searchSubtitles } from "../src/lib/subtitles/search.ts";
 import type { Addon } from "../src/lib/addons.ts";
@@ -106,4 +107,42 @@ test("an anime search returns IMDb provider results and retries broad addons wit
       (url) => !url.includes("/subtitles/movie/") && !url.includes("tt0388629:1:1100"),
     ),
   );
+});
+
+test("a search ranks its rows by the file's release and the episode numbers providers use", () => {
+  const anime = {
+    title: "One Piece",
+    episode: 1100,
+    candidateIds: ["kitsu:21:1100", "tt0388629:21:3"],
+  };
+  assert.deepEqual(
+    subtitleSearchHints(anime, {
+      filename: "One Piece.mkv",
+      source: "WEB-DL",
+      resolution: "1080p",
+      absoluteEpisode: 1100,
+    }),
+    {
+      title: "One Piece",
+      release: "One Piece.mkv",
+      releaseGroup: null,
+      labels: null,
+      source: "WEB-DL",
+      resolution: "1080p",
+      season: 21,
+      episode: 3,
+      absoluteEpisode: 1100,
+    },
+  );
+  assert.deepEqual(subtitleSearchHints({ title: "Charlotte's Web" }, null), {
+    title: "Charlotte's Web",
+    release: null,
+    releaseGroup: null,
+    labels: null,
+    source: null,
+    resolution: null,
+    season: null,
+    episode: null,
+    absoluteEpisode: null,
+  });
 });

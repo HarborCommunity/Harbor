@@ -14,6 +14,8 @@ import * as audioLanguage from "../src/lib/player/audio-language";
 import * as language from "../src/lib/subtitles/language";
 import * as providerLabel from "../src/lib/subtitles/provider-label";
 import * as fileHints from "../src/lib/subtitles/file-hints";
+import * as streamHints from "../src/lib/subtitles/stream-hints";
+import type { StreamHints } from "../src/lib/subtitles/stream-hints";
 import * as autoloadRun from "../src/lib/subtitles/autoload-run";
 import { initialPlayerSnapshot, type TrackInfo } from "../src/lib/player/bridge";
 import * as trackSelection from "../src/lib/subtitles/track-selection";
@@ -26,15 +28,19 @@ type Fixture = {
   fetches: SubFetchParams[];
   hashes: unknown[];
   refresh: () => Promise<void>;
+  hints: () => StreamHints;
   render: (src: PlayerSrc, firstFrameReady?: boolean) => Promise<void>;
   dispose: () => Promise<void>;
 };
+
+type Published = { refresh: () => void; hints: StreamHints };
 
 type MovieHash = { hash: string; size: number } | null;
 
 async function fixture(options: {
   captions?: { discovering: boolean; tracks: TrackInfo[]; picks: (string | null)[] };
   movieHash?: MovieHash | Promise<MovieHash>;
+  coords?: { mode: string; season?: number; episode?: number };
   /** Keeps the first search running until it resolves. */
   firstSearch?: Promise<void>;
   addons?: Array<{ transportUrl: string; manifest: { id: string; name: string } }>;
@@ -52,7 +58,7 @@ async function fixture(options: {
   const contexts: Array<SubtitleContentContext | null> = [];
   const fetches: SubFetchParams[] = [];
   const hashes: unknown[] = [];
-  let search: { refresh: () => void } | null = null;
+  let search: Published | null = null;
   const bridgeRef = {
     current: {
       setAudioTrack() {},
@@ -93,12 +99,12 @@ async function fixture(options: {
           generated: [],
         };
       },
-      streamHintsOf: () => ({}),
     },
     "@/lib/subtitles/provider-label": providerLabel,
     "@/lib/subtitles/file-hints": fileHints,
+    "@/lib/subtitles/stream-hints": streamHints,
     "@/components/player/subtitle-menu/subtitle-search-store": {
-      publishSubtitleSearch: (state: { refresh: () => void } | null) => {
+      publishSubtitleSearch: (state: Published | null) => {
         if (state) search = state;
       },
     },
@@ -135,7 +141,9 @@ async function fixture(options: {
     },
     "./use-local-subtitle-autoload": { useLocalSubtitleAutoload: () => ({ current: null }) },
     "@/lib/subtitles/autoload-run": autoloadRun,
-    "@/lib/subtitles/anime-numbering": { resolveAnimeSearchCoords: async () => null },
+    "@/lib/subtitles/anime-numbering": {
+      resolveAnimeSearchCoords: async () => options.coords ?? null,
+    },
     "@/lib/subtitles/track-selection": trackSelection,
     "@/lib/subtitles/added-subs": { markAddedSub() {} },
     "@/lib/player/imported-subs": {},
@@ -195,6 +203,7 @@ async function fixture(options: {
     contexts,
     fetches,
     hashes,
+    hints: () => search!.hints,
     refresh: async () => {
       assert.ok(search, "the search state was published");
       await React.act(async () => {
@@ -430,6 +439,8 @@ test("the manual search gets the file's real name and keeps the labels only for 
     for (const ctx of published) {
       assert.equal(ctx.filename, null, "labels are not a file name");
       assert.equal(ctx.release, providerLabel.subtitleStreamDescriptor(labels));
+      assert.deepEqual([ctx.source, ctx.resolution], [labels.source, labels.resolution]);
+      assert.deepEqual([ctx.releaseGroup, ctx.labels], [labels.releaseGroup, labels.title]);
     }
   } finally {
     await f.dispose();
@@ -466,6 +477,40 @@ test("a slow file probe leaves provider fallback eligible until preferred embedd
     await f.render(src, true);
     assert.deepEqual(captions.picks, ["mkv-3"]);
     assert.equal(f.fetches[0].shouldAutoSelect?.("en"), false);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("the search panel learns the number an episode has across the seasons", async () => {
+  const f = await fixture({});
+  try {
+    const videos = [3, 2].flatMap((count, i) =>
+      Array.from({ length: count }, (_, n) => ({ season: i + 1, episode: n + 1 })),
+    );
+    const src = movie(labels);
+    const episode = { season: 2, episode: 1 };
+    const meta = { ...src.meta, type: "series", videos } as PlayerSrc["meta"];
+    await f.render({ ...src, meta, episode }, true);
+    const published = f.contexts.filter((ctx): ctx is SubtitleContentContext => ctx != null);
+    assert.ok(published.length > 1);
+    assert.ok(published.every((ctx) => ctx.absoluteEpisode === 4));
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("the track list judges an anime episode by the number the providers use", async () => {
+  const f = await fixture({ coords: { mode: "seasonal", season: 2, episode: 5 } });
+  const src = movie(labels);
+  src.meta = { id: "kitsu:43078", type: "series", name: "Show" } as PlayerSrc["meta"];
+  src.episode = { season: 1, episode: 5 } as PlayerSrc["episode"];
+  src.imdbId = "tt100";
+  src.imdbIdVerified = true;
+  try {
+    await f.render(src, true);
+    assert.deepEqual([f.fetches[0].season, f.fetches[0].episode], [2, 5]);
+    assert.deepEqual([f.hints().season, f.hints().episode], [2, 5]);
   } finally {
     await f.dispose();
   }

@@ -126,3 +126,9 @@ test("placeholder release values are ignored", () => {
     "AIOStreams | ElfHosted",
   );
 });
+
+test("words of the title are not named as the file's release", () => {
+  const title = "Charlotte's Web";
+  const filename = "Charlottes.Web.2006.1080p.x264.mkv";
+  assert.equal(subtitleContextTitle({ title, filename }), "Charlotte's Web · 1080p · x264");
+});

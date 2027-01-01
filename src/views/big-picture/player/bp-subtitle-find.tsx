@@ -1,4 +1,8 @@
-import { subtitleSearchLabel } from "@/lib/subtitles/search-query";
+import {
+  countedLikePlaying,
+  subtitleSearchHints,
+  subtitleSearchLabel,
+} from "@/lib/subtitles/search-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Plus, Search as SearchIcon } from "lucide-react";
 import { isVeryNewRelease } from "@/components/player/subtitle-menu/utils";
@@ -13,10 +17,11 @@ import { useSettings } from "@/lib/settings";
 import { markAddedSub, useAddedSubs } from "@/lib/subtitles/added-subs";
 import { gatherSubtitleAddons } from "@/lib/subtitles/addon-source";
 import { useTranslationJobs } from "@/lib/subtitles/translation-jobs";
-import { languageName } from "@/lib/subtitles/language";
+import { languageName, languageTier } from "@/lib/subtitles/language";
 import { providerLabel, releaseOf, subtitleLoadMetadataOf } from "@/lib/subtitles/provider-label";
 import {
   MANUAL_SUBTITLE_TIMEOUTS,
+  deduplicateAndRankSubtitleResults,
   searchSubtitles,
   type SearchOptions,
 } from "@/lib/subtitles/search";
@@ -25,7 +30,7 @@ import {
   parseTitleQuery,
   searchTitleCandidates,
 } from "@/lib/subtitles/title-search";
-import { mergeSubtitleRows, subtitleRowKey } from "@/lib/subtitles/result-rows";
+import { subtitleRowKey } from "@/lib/subtitles/result-rows";
 import type { SubResult } from "@/lib/subtitles/types";
 import { useBpT } from "../bp-i18n";
 import { BpKeyboard } from "../bp-keyboard";
@@ -80,7 +85,16 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
     () => new Set(translationJobs.map((job) => job.url)),
     [translationJobs],
   );
-  const { home, hideHI, forcedOnly, onAddSubtitle } = props;
+  const { hideHI, forcedOnly, onAddSubtitle } = props;
+  const { imdbId, type, title } = props.home;
+  // The numbers the providers use, once the player knows them. A long-running anime has no season there.
+  const mapped = props.playing?.searchEpisode != null;
+  const season = mapped ? props.playing?.searchSeason : props.home.season;
+  const episode = mapped ? props.playing?.searchEpisode : props.home.episode;
+  const home = useMemo<BpSubtitleTarget>(
+    () => ({ imdbId, type, title, season, episode }),
+    [imdbId, type, title, season, episode],
+  );
 
   const [target, setTarget] = useState<BpSubtitleTarget>(home);
   const [override, setOverride] = useState(false);
@@ -91,8 +105,11 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
   const [limit, setLimit] = useState(PAGE);
   const [addons, setAddons] = useState<Addon[] | null>(null);
   const seq = useRef(0);
+  /** The search a title lookup stands for. The first search waits while it is the current one. */
+  const lookupSeq = useRef(-1);
   const ranOnce = useRef(false);
   const refineSeq = useRef(0);
+  const closedRef = useRef(false);
   const activeSearch = useRef<Promise<unknown>>(Promise.resolve());
   const askedHash = useRef<string | null>(null);
   const resultsRef = useRef(results);
@@ -125,18 +142,28 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
         setKeptRows(new Set());
       }
       const enabled = settings.subProvidersEnabled ?? {};
-      const playing = sameTarget(tgt, home);
-      if (playing) askedHash.current = props.playing?.videoHash ?? null;
+      const playing = sameTarget(tgt, home) ? (props.playing ?? null) : null;
+      if (playing) askedHash.current = playing.videoHash ?? null;
+      const request = {
+        imdbId: tgt.imdbId || undefined,
+        title: tgt.imdbId ? undefined : tgt.title || undefined,
+        type: tgt.type,
+        season: tgt.season,
+        episode: tgt.episode,
+        langs: settings.preferredSubLangs ?? [],
+        ...playingSubtitleQuery(playing),
+      };
       const opts: SearchOptions = {
         ...MANUAL_SUBTITLE_TIMEOUTS,
         providers: {
-          wyzie: tgt.imdbId ? enabled.wyzie === true : true,
+          wyzie: enabled.wyzie === true,
           addons: enabled.addons ?? true,
           opensubtitles: enabled.opensubtitles ?? true,
         },
         wyzieApiKey: settings.wyzieApiKey || null,
         addons: addons ?? [],
         preferredLangs: settings.preferredSubLangs ?? [],
+        streamHints: subtitleSearchHints({ ...request, title: tgt.title }, playing),
         extra: {
           userAgent: "Harbor",
           netAllowed: true,
@@ -153,23 +180,18 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
         },
       };
       try {
-        const found = await searchSubtitles(
-          {
-            imdbId: tgt.imdbId || undefined,
-            title: tgt.imdbId ? undefined : tgt.title || undefined,
-            type: tgt.type,
-            season: tgt.season,
-            episode: tgt.episode,
-            langs: settings.preferredSubLangs ?? [],
-            ...(playing ? playingSubtitleQuery(props.playing ?? null) : {}),
-          },
-          opts,
-        );
+        const found = await searchSubtitles(request, opts);
         if (mine !== seq.current) return;
         if (keepRows) {
           // Rows already on screen stay there, since the remote's focus may be on one of them.
           setKeptRows(new Set(visibleRef.current));
-          showRows(mergeSubtitleRows(found, resultsRef.current ?? []));
+          showRows(
+            deduplicateAndRankSubtitleResults(
+              [...found, ...(resultsRef.current ?? [])],
+              opts.preferredLangs,
+              opts.streamHints,
+            ),
+          );
         } else {
           showRows(found);
         }
@@ -190,11 +212,28 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
   );
 
   useEffect(() => {
-    if (addons === null || ranOnce.current) return;
+    if (addons === null || ranOnce.current || lookupSeq.current === seq.current) return;
     if (!target.imdbId && !target.title) return;
     ranOnce.current = true;
     void run(target);
   }, [addons, target, run]);
+
+  const shownHome = useRef(home);
+  useEffect(() => {
+    if (!mapped) return;
+    const before = shownHome.current;
+    shownHome.current = home;
+    if (sameTarget(before, home)) return;
+    // The buttons may already stand where the providers' number points.
+    if (!sameTarget(target, before) && !sameTarget(target, home)) return;
+    setTarget(home);
+    setOverride(false);
+    setQuery((draft) =>
+      draft === subtitleSearchLabel(before) ? subtitleSearchLabel(home) : draft,
+    );
+    // A running title lookup ends in a search of its own.
+    if (ranOnce.current && lookupSeq.current !== seq.current) void run(home);
+  }, [home, mapped, target, run]);
 
   const playingHash = props.playing?.videoHash ?? null;
   useEffect(() => {
@@ -213,13 +252,16 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
       if (before === seq.current && turn === refineSeq.current) return run(target, true);
     });
   }, [playingHash, override, target, home, run]);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    closedRef.current = false;
+    return () => {
+      closedRef.current = true;
       refineSeq.current += 1;
-    },
-    [],
-  );
+    };
+  }, []);
 
+  const latest = useRef({ target, home, run });
+  latest.current = { target, home, run };
   const submit = useCallback(async () => {
     if (query.trim() === subtitleSearchLabel(target)) return run(target);
     const parsed = parseTitleQuery(query);
@@ -231,25 +273,37 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
     showRows(null);
     const lookup = searchTitleCandidates(query).catch(() => []);
     // The lookup ends in a search of its own, so one waiting to repeat with the file's hash gives up.
-    seq.current += 1;
+    const mine = ++seq.current;
+    lookupSeq.current = mine;
     activeSearch.current = lookup;
     const cands = await lookup;
+    if (mine !== seq.current || closedRef.current) return;
+    // The providers' number can have arrived during the lookup.
+    const { target: shown, home: playing, run: search } = latest.current;
     const top = bestCandidate(cands, parsed);
     const series = top ? top.type === "series" : parsed.season != null;
-    const next: BpSubtitleTarget = {
+    const found: BpSubtitleTarget = {
       imdbId: top?.imdbId ?? "",
       type: series ? "series" : "movie",
       title: top?.name ?? parsed.title,
-      season: series ? (parsed.season ?? target.season ?? 1) : undefined,
-      episode: series ? (parsed.episode ?? target.episode ?? 1) : undefined,
+      season: series ? (parsed.season ?? shown.season ?? 1) : undefined,
+      episode: series ? (parsed.episode ?? shown.episode ?? 1) : undefined,
     };
+    const next = countedLikePlaying(found, playing);
+    lookupSeq.current = -1;
     setTarget(next);
-    setOverride(true);
-    await run(next);
+    setOverride(!sameTarget(next, playing));
+    // Without the addons yet, the first search above does it once they are in.
+    if (ranOnce.current) await search(next);
   }, [query, run, showRows, target]);
 
   const changeEp = (patch: Partial<BpSubtitleTarget>) => {
-    const next = { ...target, ...patch };
+    const next = countedLikePlaying({ ...target, ...patch }, home);
+    if (
+      (next.season ?? 1) === (target.season ?? 1) &&
+      (next.episode ?? 1) === (target.episode ?? 1)
+    )
+      return;
     setQuery(subtitleSearchLabel(next));
     setOverride(!sameTarget(next, home));
     setTarget(next);
@@ -265,8 +319,11 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
       const key = languageName(r.lang);
       byLang.set(key, [...(byLang.get(key) ?? []), r]);
     }
-    return [...byLang.entries()].flatMap(([lang, items]) => items.map((r) => ({ lang, r })));
-  }, [results, hideHI, forcedOnly]);
+    const preferred = settings.preferredSubLangs ?? [];
+    return [...byLang.entries()]
+      .sort(([a], [b]) => languageTier(a, preferred) - languageTier(b, preferred))
+      .flatMap(([lang, items]) => items.map((r) => ({ lang, r })));
+  }, [results, hideHI, forcedOnly, settings.preferredSubLangs]);
   const visibleCount = useMemo(
     () =>
       flat.reduce(
@@ -358,9 +415,15 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
       )}
       {results !== null && flat.length === 0 && !searching && pending === 0 && (
         <p className={NOTE}>
-          {isVeryNewRelease(props.metaReleaseDate)
-            ? t("Too new. Subtitles haven't been published yet.")
-            : t("No subtitles found. Try another title above, or adjust the season and episode.")}
+          {results.length > 0
+            ? t("{shown} of {total}", { shown: 0, total: results.length })
+            : isVeryNewRelease(props.metaReleaseDate)
+              ? t("Too new. Subtitles haven't been published yet.")
+              : target.type === "series"
+                ? t(
+                    "No subtitles found. Try another title above, or adjust the season and episode.",
+                  )
+                : t("No subtitles found. Try another title above.")}
         </p>
       )}
       {flat.slice(0, visibleCount).map(({ lang, r }, i) => {

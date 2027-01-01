@@ -68,6 +68,7 @@ export function subtitleFailureDetail(error: unknown): string {
       .filter(Boolean)
       .join(": ")
       .replace(/https?:\/\/[^\s)"']+/gi, "[url]")
+      .replace(/\b(target(?: DNS failed)?): [^\s)"']+/gi, "$1: [host]")
       // The log privacy filter drops everything after "path:", including the system's reason.
       .replace(/\bat path: .*? with error: /gi, "because of: ")
       // print-text expands ${property}.

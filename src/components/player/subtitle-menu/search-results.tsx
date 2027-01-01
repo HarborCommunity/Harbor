@@ -20,7 +20,7 @@ import { wasLimitReached } from "@/lib/subtitles/limit-signal";
 import { wasPendingSub } from "@/lib/subtitles/pending-subs";
 import { useTranslationJob } from "@/lib/subtitles/translation-jobs";
 import type { SubResult } from "@/lib/subtitles/types";
-import { parseRelease } from "@/lib/subtitles/release-match";
+import { parseRelease, withoutTitle } from "@/lib/subtitles/release-match";
 import { providerLabel } from "@/lib/subtitles/provider-label";
 import { useT } from "@/lib/i18n";
 import { subtitleSearchMatchDetails } from "@/lib/subtitles/match-explanation";
@@ -53,12 +53,15 @@ function filenameFromUrl(url: string): string | null {
 export function LangGroup({
   lang,
   items,
+  listKey,
   defaultOpen,
   onAdd,
   streamHints,
 }: {
   lang: string;
   items: SubResult[];
+  /** Changes when the group shows another list, not when rows join the same one. */
+  listKey: string;
   defaultOpen: boolean;
   onAdd: (r: SubResult) => void | Promise<boolean | void>;
   streamHints?: StreamHints;
@@ -66,7 +69,7 @@ export function LangGroup({
   const t = useT();
   const [open, setOpen] = useState(defaultOpen);
   const [page, setPage] = useState(0);
-  useEffect(() => setPage(0), [items]);
+  useEffect(() => setPage(0), [listKey]);
   const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
   const clampedPage = Math.min(page, pageCount - 1);
   const pageItems = items.slice(clampedPage * PAGE_SIZE, clampedPage * PAGE_SIZE + PAGE_SIZE);
@@ -256,7 +259,7 @@ function ResultRow({
     result.title ||
     lang;
   const providerName = providerLabel(result);
-  const releaseTags = parseRelease(result.release || primaryName);
+  const releaseTags = parseRelease(withoutTitle(result.release || primaryName, streamHints?.title));
   const quality = [
     releaseTags.resolution,
     releaseTags.source?.toUpperCase(),

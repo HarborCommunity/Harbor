@@ -10,7 +10,6 @@ import {
   connectDevice,
   forgetDevice,
   legacyServerPinned,
-  normalizeServerUrl,
   validServerAddress,
   serverHost,
   showOfflineHint,
@@ -24,6 +23,7 @@ import { useParental } from "@/lib/parental";
 import { useActiveKid, useProfiles } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
 import { SFX } from "@/lib/sfx";
+import { normalizeServerUrl } from "@/lib/stremio-server";
 import { pushBpBack } from "./bp-back";
 import { useBpT } from "./bp-i18n";
 import { BpWhoPin } from "./bp-who-is-watching-pin";

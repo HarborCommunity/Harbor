@@ -31,6 +31,7 @@ import type {
 } from "../src/lib/subtitles/autosync/pipeline.ts";
 import type { PreparedSubtitle } from "../src/lib/subtitles/prepare.ts";
 import type { SubResult, SubSearchQuery } from "../src/lib/subtitles/types.ts";
+import { streamHintsOf } from "../src/lib/subtitles/stream-hints.ts";
 import type { PlayerSrc } from "../src/lib/view.tsx";
 import { DEFAULT_DRIFT_CONFIG, localFit } from "../src/lib/subtitles/autosync/drift-dsp.ts";
 import { PIVOT_CUES, TARGET_CUES } from "./fixtures/subtitle-p2-fixtures.ts";
@@ -729,4 +730,26 @@ test("pivot addon discovery receives the signed-in auth key", async () => {
 
   assert.ok(result);
   assert.equal(discoveredWith, "signed-in-auth-key");
+});
+
+test("the pivot search is ranked by what is known about the playing file", async () => {
+  const hints: unknown[] = [];
+  const deps = {
+    ...dependencies(),
+    searchSubtitles: async (_query: SubSearchQuery, opts?: { streamHints?: unknown }) => {
+      hints.push(opts?.streamHints);
+      return [];
+    },
+  };
+  await runExperimentalPivotAutoSync(
+    {
+      src: SOURCE,
+      ctx: CONTEXT,
+      settings: SETTINGS,
+      ports: measuredPorts(),
+      baseOutcome: outcome("refuse", 0),
+    },
+    deps,
+  );
+  assert.deepEqual(hints, [streamHintsOf(SOURCE)]);
 });

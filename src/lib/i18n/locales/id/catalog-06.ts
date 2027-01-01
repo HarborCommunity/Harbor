@@ -421,6 +421,8 @@ const catalog: Record<string, string> = {
   "No subtitles found.": "Subtitle tidak ditemukan.",
   "No subtitles found. Start anyway, Harbor keeps looking while you watch.":
     "Subtitle tidak ditemukan. Tetap mulai, Harbor akan terus mencari saat Anda menonton.",
+  "No subtitles found. Try another title above.":
+    "Subtitle tidak ditemukan. Coba judul lain di atas.",
   "No subtitles found. Try another title above, or adjust the season and episode.":
     "Subtitle tidak ditemukan. Coba judul lain di atas, atau sesuaikan musim dan episode.",
   "No such captain": "Kapten tersebut tidak ada",

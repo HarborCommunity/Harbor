@@ -1,5 +1,6 @@
 import { legacyServerEnabled, pairedEngineUrl, pinnedEngine } from "./devices/paired-engine";
 import { invoke } from "@tauri-apps/api/core";
+import { PRIVATE_HOST, scrubText } from "@/lib/diagnostics/scrub";
 import { safeFetchBytes } from "@/lib/safe-fetch";
 
 export const DEFAULT_BUNDLED_PORT = 11470;
@@ -19,6 +20,41 @@ export function bundledServerUrl(): string {
   return `http://127.0.0.1:${bundledPort}`;
 }
 
+/** The form a parsed URL has, since stream links are matched against this text. */
+export function normalizeServerUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/^https?:[/]*$|[/]+$/i, "");
+  if (!trimmed) return "";
+  const address = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  try {
+    const url = new URL(address);
+    url.search = "";
+    url.hash = "";
+    return url.href.replace(/\/+$/, "");
+  } catch {
+    return address;
+  }
+}
+
+/** Stremio's own server writes its IP address into its https host name. */
+const DASHED_IP_RX = /^\d{1,3}(?:-\d{1,3}){3}(?=\.)/;
+const LOGIN_RX = /^(?:[a-z][a-z0-9+.-]*:[/]{2})?[^/?#\\]*@/i;
+
+/** The address for a report that people paste in public: how it is reached, without what names or opens it. */
+export function serverUrlForReport(raw: string): string | null {
+  if (!raw.trim()) return null;
+  try {
+    // A mistyped address can hold its login in any part, which an "@" outside the login's place shows.
+    if (raw.trim().replace(LOGIN_RX, "").includes("@")) return "invalid address";
+    const { protocol, hostname, port, pathname } = new URL(normalizeServerUrl(raw));
+    const host = PRIVATE_HOST.test(hostname)
+      ? "<local>"
+      : scrubText(hostname).replace(DASHED_IP_RX, "<ip>");
+    return `${protocol}//${host}${port && `:${port}`}${pathname === "/" ? "" : "/[REDACTED]"}`;
+  } catch {
+    return "invalid address";
+  }
+}
+
 let legacySettings: { raw: string | null; url: string; strict: boolean } = {
   raw: null,
   url: "",
@@ -32,7 +68,7 @@ function readLegacyServer() {
       const url = settings?.remoteStreamServerUrl;
       legacySettings = {
         raw,
-        url: typeof url === "string" ? url.trim().replace(/\/+$/, "") : "",
+        url: typeof url === "string" ? normalizeServerUrl(url) : "",
         strict: settings?.remoteStreamServerStrict === true,
       };
     }
@@ -60,8 +96,18 @@ export function isBundledEngineUrl(url: string | undefined | null): boolean {
     const port = Number(loopback[1]);
     if (port === bundledPort || port === DEFAULT_BUNDLED_PORT) return true;
   }
+  return isRemoteServerLink(url);
+}
+
+/** Read as an address first, since a saved link can spell the same server in another way. */
+function isRemoteServerLink(url: string): boolean {
   const remote = remoteStreamServerUrl();
-  return !!remote && url.startsWith(`${remote}/`);
+  if (!remote || !/^https?:/i.test(url)) return false;
+  try {
+    return new URL(url).href.startsWith(`${remote}/`);
+  } catch {
+    return false;
+  }
 }
 
 export function isLocalEngineUrl(url: string | undefined | null): boolean {
@@ -179,6 +225,11 @@ export async function probeStremioServer(force = false, base?: string): Promise<
     }
   }
   return httpProbe(force, bundledServerUrl());
+}
+
+/** Whether a streaming server answers at this address, asked directly and not through the status of Harbor's own one. */
+export function serverAnswers(base: string): Promise<boolean> {
+  return httpProbe(true, base);
 }
 
 async function httpProbe(force: boolean, base: string): Promise<boolean> {

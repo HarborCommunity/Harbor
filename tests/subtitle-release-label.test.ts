@@ -28,3 +28,9 @@ test("keeps both video and audio details when a release supplies them", () => {
 test("does not turn an unknown release into a misleading label", () => {
   assert.equal(subtitleReleaseLabel("A provider supplied title"), undefined);
 });
+
+test("words of the title are left out of the label", () => {
+  const release = "Charlottes.Web.2006.1080p.x264";
+  assert.equal(subtitleReleaseLabel(release, "Charlotte's Web"), "1080p · x264");
+  assert.equal(subtitleReleaseLabel(release), "WEB-DL · 1080p · x264");
+});

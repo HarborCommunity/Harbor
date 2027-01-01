@@ -681,6 +681,8 @@ const catalog06: Record<string, string> = {
   "No subtitles found.": "자막을 찾을 수 없습니다.",
   "No subtitles found. Start anyway, Harbor keeps looking while you watch.":
     "자막을 찾지 못했습니다. 일단 재생을 시작하면 시청하는 동안 Harbor가 계속 찾습니다.",
+  "No subtitles found. Try another title above.":
+    "자막을 찾지 못했습니다. 위에서 다른 제목을 선택하세요.",
   "No subtitles found. Try another title above, or adjust the season and episode.":
     "자막을 찾지 못했습니다. 위에서 다른 제목을 선택하거나 시즌과 에피소드를 조정하세요.",
   "No such captain": "존재하지 않는 선장",

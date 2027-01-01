@@ -6,6 +6,8 @@ import { JSDOM } from "jsdom";
 import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
+import { scrubText } from "../src/lib/diagnostics/scrub.ts";
+import { serverUrlForReport } from "../src/lib/stremio-server.ts";
 
 const code = ts.transpileModule(
   readFileSync("src/views/settings/player-panel/p2p-advanced-section.tsx", "utf8"),
@@ -31,6 +33,8 @@ function fixture() {
   });
   let copySucceeds = true;
   let statusFails = false;
+  let lastError: string | undefined;
+  let remoteStreamServerUrl = "";
   const copies: string[] = [];
   const dependencies: Record<string, unknown> = {
     react: React,
@@ -47,7 +51,7 @@ function fixture() {
         directTorrentStream: true,
         torrentsDisabled: false,
         p2pAutoConsent: true,
-        remoteStreamServerUrl: "",
+        remoteStreamServerUrl,
         remoteStreamServerStrict: false,
         streamCacheDir: "",
       },
@@ -61,6 +65,8 @@ function fixture() {
       localTorrentAllowed: () => true,
       torrentsDisabled: () => false,
     },
+    "@/lib/stremio-server": { serverUrlForReport },
+    "@/lib/diagnostics/scrub": { scrubText },
     "@/lib/clipboard-text": { copyText: async (text: string) => {
       copies.push(text);
       return copySucceeds;
@@ -68,7 +74,8 @@ function fixture() {
     "@/lib/torrent/local-engine": {
       torrentEngineStatus: async () => {
         if (statusFails) throw Error("Engine unavailable");
-        return { ready: true, dht_nodes: 77, port: 11480 };
+        const status = { ready: true, dht_nodes: 77, port: 11480 };
+        return lastError ? { ...status, last_error: lastError } : status;
       },
       torrentEngineHardReset: async () => {},
       torrentEngineSetOptions: async () => {},
@@ -108,6 +115,8 @@ function fixture() {
     copies,
     setCopySucceeds(value: boolean) { copySucceeds = value; },
     setStatusFails(value: boolean) { statusFails = value; },
+    setLastError(value: string) { lastError = value; },
+    setServer(value: string) { remoteStreamServerUrl = value; },
     button,
     async render() {
       await React.act(async () => root.render(React.createElement(component)));
@@ -177,5 +186,46 @@ test("unavailable engine still produces actionable settings diagnostics", async 
     assert.equal(JSON.parse(f.copies[0]).engine, null);
     assert.equal(JSON.parse(f.copies[0]).directTorrentStream, true);
     assert.ok(f.button("Copied"));
+  } finally { await f.dispose(); }
+});
+
+test("copied diagnostics name the server without its login", async () => {
+  const f = fixture();
+  try {
+    f.setServer("http://me:secret@nas.local:11470/stream?token=abc#x");
+    await f.render();
+    await f.click("Copy diagnostics");
+    assert.equal(JSON.parse(f.copies[0]).remoteStreamServerUrl, "http://<local>:11470/[REDACTED]");
+    assert.doesNotMatch(f.copies[0], /secret|token/);
+  } finally { await f.dispose(); }
+});
+
+test("a server address that cannot be read is not copied as it is", () => {
+  assert.equal(serverUrlForReport("http://me:secret@nas local"), "invalid address");
+  for (const typo of ["http:/me:secret@nas:11470", "http//me:secret@nas", "http://me:1234#x@nas"]) {
+    assert.equal(serverUrlForReport(typo), "invalid address");
+  }
+  assert.equal(serverUrlForReport(""), null);
+});
+
+test("a server address in the report says how it is reached, not where", () => {
+  for (const [address, reported] of [
+    ["nas:11470", "http://<local>:11470"],
+    ["me:secret@nas:11470", "http://<local>:11470"],
+    ["https://johns-nas.tail1234.ts.net/", "https://<local>"],
+    ["http://192.0.2.7:11470/key-9f8a", "http://<ip>:11470/[REDACTED]"],
+  ]) {
+    assert.equal(serverUrlForReport(address), reported);
+  }
+});
+
+test("copied diagnostics keep the engine's error without addresses", async () => {
+  const f = fixture();
+  try {
+    f.setLastError("could not reach http://nas.local:11470/key-9f8a?token=abc");
+    await f.render();
+    await f.click("Copy diagnostics");
+    const { last_error } = JSON.parse(f.copies[0]).engine;
+    assert.equal(last_error, "could not reach http://<local>:11470/[REDACTED]");
   } finally { await f.dispose(); }
 });

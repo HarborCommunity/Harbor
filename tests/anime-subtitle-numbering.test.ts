@@ -104,3 +104,23 @@ test("unresolvable coordinates return null so callers keep their fallback", () =
   assert.equal(animeSearchCoordsFromMapping(REZERO_LIKE, { episode: 99 }), null);
   assert.equal(animeSearchCoordsFromMapping(null, { episode: 5 }), null);
 });
+
+test("an entry that starts in a later season is counted by the seasons of its show", () => {
+  const laterShow = {
+    episodes: {
+      "5": { seasonNumber: 5, episodeNumber: 5, absoluteEpisodeNumber: 180 },
+      "60": { seasonNumber: 6, episodeNumber: 9, absoluteEpisodeNumber: 235 },
+    },
+  };
+  assert.equal(
+    classifyAnimeNumbering(laterShow),
+    "longRunning",
+    "its card shows the overall number",
+  );
+  const at = (episode: number) => {
+    const found = animeSearchCoordsFromMapping(laterShow, { season: 1, episode });
+    return [found?.mode, found?.season, found?.episode];
+  };
+  assert.deepEqual(at(5), ["seasonal", 5, 5]);
+  assert.deepEqual(at(60), ["seasonal", 6, 9]);
+});

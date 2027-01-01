@@ -9,7 +9,7 @@ import { subtitleTrackLanguageLabel, subtitleTrackTitle } from "@/lib/subtitles/
 import { saveSubtitleToDisk } from "@/lib/subtitles/save-to-disk";
 import { useImportedSubs } from "@/lib/player/imported-subs";
 import { useT } from "@/lib/i18n";
-import { parseRelease } from "@/lib/subtitles/release-match";
+import { parseRelease, withoutTitle } from "@/lib/subtitles/release-match";
 import { subtitleClassificationLabels } from "@/lib/subtitles/classification-labels";
 import { OverflowMarquee } from "./overflow-marquee";
 
@@ -24,6 +24,7 @@ function subExt(track: TrackInfo): string {
 
 export function VariantRow({
   track,
+  mediaTitle,
   rank,
   compatibilityPercent,
   matchReasons,
@@ -33,6 +34,7 @@ export function VariantRow({
   onPickSecondary,
 }: {
   track: TrackInfo;
+  mediaTitle?: string | null;
   rank: number;
   compatibilityPercent?: number;
   matchReasons?: string[];
@@ -64,12 +66,14 @@ export function VariantRow({
       : tr("Embedded");
   const codec = track.codec?.toUpperCase();
   const realRelease = track.release?.trim();
-  const releaseLabel = subtitleReleaseLabel(realRelease);
+  const releaseLabel = subtitleReleaseLabel(realRelease, mediaTitle);
   const titleText = releaseLabel || realRelease || subtitleTrackTitle(track);
   const provider = track.provider?.trim();
   const detailSource = provider && provider !== titleText ? provider : sourceLabel;
   const langName = subtitleTrackLanguageLabel(track);
-  const releaseTags = parseRelease(`${realRelease ?? ""} ${track.title ?? ""}`);
+  const releaseTags = parseRelease(
+    [realRelease, track.title].map((name) => withoutTitle(name ?? "", mediaTitle)).join(" "),
+  );
   const quality = [
     releaseTags.resolution,
     releaseTags.source?.toUpperCase(),

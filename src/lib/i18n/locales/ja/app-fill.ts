@@ -131,6 +131,8 @@ const appFill: Record<string, string> = {
   "Search any show or movie": "シリーズや映画を検索",
   "Current title": "現在のタイトル",
   "Too new. Subtitles haven't been published yet.": "新作のため、字幕はまだ公開されていません。",
+  "No subtitles found. Try another title above.":
+    "字幕が見つかりません。上で別のタイトルを試してください。",
   "No subtitles found. Try another title above, or adjust the season and episode.":
     "字幕が見つかりません。上で別のタイトルを試すか、シーズンと話数を変更してください。",
   "Searching titles…": "タイトルを検索中…",

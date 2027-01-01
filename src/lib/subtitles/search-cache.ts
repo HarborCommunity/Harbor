@@ -1,4 +1,5 @@
 import { normalizeLang } from "./language";
+import type { StreamHints } from "./stream-hints";
 import type { SubResult } from "./types";
 
 export const SUBTITLE_SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -29,6 +30,8 @@ export function subtitleSearchCacheKey(input: {
   episode?: number;
   filename?: string | null;
   contentIds?: readonly string[];
+  /** The cached rows stand in the order these gave them. */
+  rankedBy?: StreamHints;
   scope: SubtitleSearchCacheScope;
 }): string {
   return JSON.stringify([
@@ -39,6 +42,7 @@ export function subtitleSearchCacheKey(input: {
     input.episode ?? null,
     input.filename ?? null,
     input.contentIds ?? [],
+    input.rankedBy ?? null,
     input.scope.languages.map((language) => normalizeLang(language)),
     input.scope.providers,
     [...input.scope.addonUrls].sort(),

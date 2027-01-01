@@ -69,8 +69,11 @@ export function animeSearchCoordsFromMapping(
   az: AniZipMapping | null | undefined,
   ep: AnimeEpisodeCoords | null | undefined,
 ): AnimeSearchCoords | null {
-  const mode = classifyAnimeNumbering(az);
-  if (!mode) return null;
+  const spans = classifyAnimeNumbering(az);
+  if (!spans) return null;
+  // The numbers of an entry that starts later, such as Fairy Tail (2014), don't count from the show's start.
+  const fromStart = Object.values(az?.episodes ?? {}).some((record) => record?.seasonNumber === 1);
+  const mode = fromStart ? spans : "seasonal";
   const entryEpisode = posInt(ep?.episode) ? ep!.episode : null;
 
   if (mode === "longRunning") {

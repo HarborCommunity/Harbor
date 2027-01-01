@@ -8,7 +8,7 @@ import { denseAsrWindows } from "./smart-layer";
 import { rankDialogueScenes } from "./scene-window";
 import { releaseOf, subtitleStreamFilename } from "@/lib/subtitles/provider-label";
 import { subtitleTrackDownloadHeaders } from "@/lib/subtitles/provider-auth";
-import type { StreamHints } from "@/lib/subtitles/stream-hints";
+import { streamHintsOf, type StreamHints } from "@/lib/subtitles/stream-hints";
 import type { ProviderCtx } from "@/lib/subtitles/autosync/sub-sources";
 import type { SubResult, SubSearchQuery } from "@/lib/subtitles/types";
 import { DEFAULT_BUNDLE, isReleaseReady, type CalibrationBundle } from "./calibration";
@@ -107,16 +107,6 @@ export function isExperimentalPivotEligible(
     ctx.cueText.length === ctx.cues.length &&
     (ctx.subtitleFormat === "srt" || ctx.subtitleFormat === "vtt")
   );
-}
-
-function streamHints(src: PlayerSrc): StreamHints {
-  return {
-    release: src.streamRef?.title ?? src.streamRef?.parsedTitle ?? null,
-    source: src.streamRef?.source ?? null,
-    resolution: src.streamRef?.resolution ?? null,
-    season: src.episode?.imdbSeason ?? src.episode?.season ?? null,
-    episode: src.episode?.imdbEpisode ?? src.episode?.episode ?? null,
-  };
 }
 
 function tmdbId(src: PlayerSrc, ctx: PipelineContext): string | undefined {
@@ -646,7 +636,7 @@ export async function runExperimentalPivotAutoSync(
   const prepare =
     dependencies.prepareSubtitle ?? (await import("@/lib/subtitles/prepare")).prepareSubtitle;
   const calibration = dependencies.calibration ?? DEFAULT_BUNDLE;
-  const hints = streamHints(src);
+  const hints = streamHintsOf(src);
   const query = buildPivotSearchQuery(src, ctx, audioLanguage);
   const byCandidateId = new Map<string, SubResult>();
   const cleanups: Array<() => void> = [];

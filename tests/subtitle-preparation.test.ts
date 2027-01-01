@@ -396,6 +396,13 @@ test("a failed download keeps its cause for the player log without the address",
   assert.doesNotMatch(detail, /secret-token/);
 });
 
+test("a refused download does not name the server in the player log", () => {
+  for (const message of ["blocked non-public target", "public target DNS failed"]) {
+    const detail = subtitleFailureDetail(new Error(`${message}: nas.home.example`));
+    assert.equal(detail, `unknown: ${message}: [host]`);
+  }
+});
+
 test("a folder that cannot be created keeps the system's reason in the player log", async () => {
   const error = await prepareSubtitle(
     { url: "https://subs.example/file" },

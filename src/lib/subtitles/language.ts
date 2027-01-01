@@ -280,6 +280,11 @@ const NAME_TO_CODE: Record<string, string> = (() => {
   return m;
 })();
 
+/** Skips built-in properties, since an addon may send any text as a language ("constructor"). */
+function lookUp(table: Record<string, string>, key: string): string | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
 export function normalizeLang(input?: string | null): string {
   if (!input) return "";
   const raw = input.trim().toLowerCase();
@@ -287,11 +292,12 @@ export function normalizeLang(input?: string | null): string {
   if (LATAM_ALIASES.has(raw)) return "es-419";
   if (BRAZIL_ALIASES.has(raw)) return "pt-br";
   if (/^[a-z]{2}$/.test(raw)) return raw;
-  if (raw.length === 3 && ISO_3_TO_1[raw]) return ISO_3_TO_1[raw];
-  if (NAME_TO_CODE[raw]) return NAME_TO_CODE[raw];
+  const code = lookUp(ISO_3_TO_1, raw) ?? lookUp(NAME_TO_CODE, raw);
+  if (code) return code;
   if (raw.includes("-") || raw.includes("_")) {
     const [head, region] = raw.split(/[-_]/);
-    const headCode = head.length === 2 ? head : (ISO_3_TO_1[head] ?? NAME_TO_CODE[head]);
+    const headCode =
+      head.length === 2 ? head : (lookUp(ISO_3_TO_1, head) ?? lookUp(NAME_TO_CODE, head));
     if (headCode === "es" && region && LATAM_REGIONS.has(region)) return "es-419";
     if (headCode === "pt" && region === "br") return "pt-br";
     if (headCode) return headCode;
@@ -301,7 +307,7 @@ export function normalizeLang(input?: string | null): string {
 
 export function languageName(code: string): string {
   const n = normalizeLang(code);
-  return NAMES[n] || code.toUpperCase();
+  return lookUp(NAMES, n) || code.toUpperCase();
 }
 
 export function isKnownLanguage(code?: string | null): boolean {
@@ -350,14 +356,14 @@ export function trackLanguageName(lang?: string | null, title?: string | null): 
   if (title) {
     const fromTitle = normalizeLang(title);
     if (
-      NAMES[fromTitle] &&
+      lookUp(NAMES, fromTitle) &&
       fromTitle !== base &&
       (!base || base.split("-")[0] === fromTitle.split("-")[0])
     ) {
       return NAMES[fromTitle];
     }
   }
-  return NAMES[base] || (lang ? lang.toUpperCase() : "");
+  return lookUp(NAMES, base) || (lang ? lang.toUpperCase() : "");
 }
 
 const IMPLAUSIBLE_LANG_PATTERN =
@@ -371,6 +377,13 @@ export function isPlausibleLang(raw: string | undefined | null): boolean {
   if (!s || IMPLAUSIBLE_LANG_PATTERN.test(s)) return false;
   if (s.length <= MAX_PLAUSIBLE_LANG) return true;
   return s.length <= MAX_GENERATED_OFFER_LABEL && GENERATED_OFFER_LABEL_PATTERN.test(s);
+}
+
+/** Orders language groups: preferred, a translating addon's offers ("Make Hindi"), other languages, tags that name none. */
+export function languageTier(lang: string, preferred: string[]): number {
+  if (langScore(lang, preferred) > 0) return 0;
+  if (isGeneratedLangLabel(lang)) return 1;
+  return isKnownLanguage(lang) ? 2 : 3;
 }
 
 export function langScore(lang: string, preferred: string[]): number {
