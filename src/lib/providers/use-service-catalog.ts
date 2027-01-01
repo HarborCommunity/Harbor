@@ -7,22 +7,25 @@ import {
   type Bucket,
   type Category,
 } from "@/lib/providers/service-catalog";
-import { useSettings, type StreamingService } from "@/lib/settings";
+import type { StreamingService } from "@/lib/settings";
+import { useTmdbPageSettings } from "@/lib/tmdb-page-settings";
 
 export function useServiceCatalog(service: StreamingService, category: Category) {
-  const { settings } = useSettings();
+  const settings = useTmdbPageSettings();
   const [bucket, setBucket] = useState<Bucket>({ movies: [], series: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [batch, setBatch] = useState(0);
   const [hasMore, setHasMore] = useState(true);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setBucket({ movies: [], series: [] });
     setBatch(0);
     setLoading(true);
     setHasMore(true);
-  }, [service, category.id, settings.tmdbKey, settings.region]);
+  }, [service, category.id, settings.tmdbKey, settings.region, attempt]);
 
   useEffect(() => {
     if (bucket.movies.length >= MAX_PER_BUCKET && bucket.series.length >= MAX_PER_BUCKET) {
@@ -42,6 +45,7 @@ export function useServiceCatalog(service: StreamingService, category: Category)
     )
       .then((b) => {
         if (cancelled) return;
+        if (batch === 0) setHasFailed(!!b.hasFailed);
         if (b.movies.length === 0 && b.series.length === 0) setHasMore(false);
         setBucket((prev) => {
           if (batch === 0) return { movies: b.movies, series: b.series };
@@ -61,7 +65,7 @@ export function useServiceCatalog(service: StreamingService, category: Category)
     return () => {
       cancelled = true;
     };
-  }, [batch, service, category, settings.tmdbKey, settings.region]);
+  }, [batch, service, category, settings.tmdbKey, settings.region, attempt]);
 
   const metas = useMemo(() => dedupe([...bucket.movies, ...bucket.series]), [bucket]);
 
@@ -70,5 +74,17 @@ export function useServiceCatalog(service: StreamingService, category: Category)
     setBatch((b) => b + 1);
   }, [busy, loading, hasMore]);
 
-  return { bucket, metas, loading, busy, hasMore, loadMore, hasKey: !!settings.tmdbKey };
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+  return {
+    bucket,
+    metas,
+    loading,
+    busy,
+    hasMore,
+    hasFailed,
+    retry,
+    loadMore,
+    hasKey: !!settings.tmdbKey,
+  };
 }

@@ -1,5 +1,6 @@
 import type { Meta } from "@/lib/cinemeta";
 import { safeFetch } from "@/lib/safe-fetch";
+import { noteTmdbAnswer } from "@/lib/providers/tmdb/refused-key";
 
 export type Category = {
   id: string;
@@ -113,7 +114,8 @@ export const CATEGORIES: Category[] = [
 
 export const MAX_PER_BUCKET = 200;
 
-export type Bucket = { movies: Meta[]; series: Meta[] };
+/** `hasFailed`: a part has not been answered, so without titles nobody knows whether there are any. */
+export type Bucket = { movies: Meta[]; series: Meta[]; hasFailed?: boolean };
 
 const TMDB = "https://api.themoviedb.org/3";
 const IMG = "https://image.tmdb.org/t/p";
@@ -126,7 +128,7 @@ async function fetchPage(
   region: string,
   page: number,
   genres: number[],
-): Promise<any[]> {
+): Promise<any[] | null> {
   const params = new URLSearchParams({
     api_key: key,
     with_watch_providers: providerIds,
@@ -140,12 +142,15 @@ async function fetchPage(
   const url = `${TMDB}/discover/${kind}?${params.toString()}`;
   try {
     const res = await safeFetch(url);
-    if (!res.ok) return [];
+    if (!res.ok) {
+      noteTmdbAnswer(key, res.status, await res.text());
+      return null;
+    }
     const json = await res.json();
     return json.results ?? [];
   } catch (e) {
     console.warn("[service] fetchPage failed", { kind, providerIds, region, page, error: e });
-    return [];
+    return null;
   }
 }
 
@@ -160,17 +165,17 @@ export async function fetchCategoryBatch(
   if (!key) return { movies: [], series: [] };
   const startPage = batch * perBatch + 1;
   const pages = Array.from({ length: perBatch }, (_, i) => startPage + i);
-  const moviePromise: Promise<any[][]> = cat.fetchMovies
+  const moviePromise: Promise<(any[] | null)[]> = cat.fetchMovies
     ? Promise.all(
         pages.map((p) => fetchPage(key, "movie", providerIds, region, p, cat.movieGenres)),
       )
     : Promise.resolve([]);
-  const tvPromise: Promise<any[][]> = cat.fetchTv
+  const tvPromise: Promise<(any[] | null)[]> = cat.fetchTv
     ? Promise.all(pages.map((p) => fetchPage(key, "tv", providerIds, region, p, cat.tvGenres)))
     : Promise.resolve([]);
   const [movieResults, tvResults] = await Promise.all([moviePromise, tvPromise]);
-  const movieRaw = movieResults.flat().filter((m: any) => m.poster_path);
-  const tvRaw = tvResults.flat().filter((s: any) => s.poster_path);
+  const movieRaw = movieResults.flat().filter((m: any) => m?.poster_path);
+  const tvRaw = tvResults.flat().filter((s: any) => s?.poster_path);
   const movies: Meta[] = movieRaw.map((m: any) => ({
     id: `tmdb:movie:${m.id}`,
     type: "movie" as const,
@@ -193,7 +198,8 @@ export async function fetchCategoryBatch(
     releaseDate: s.first_air_date,
     imdbRating: s.vote_average > 0 ? Number(s.vote_average).toFixed(1) : undefined,
   }));
-  return { movies: dedupe(movies), series: dedupe(series) };
+  const hasFailed = [...movieResults, ...tvResults].some((page) => page === null);
+  return { movies: dedupe(movies), series: dedupe(series), hasFailed };
 }
 
 export function dedupe(metas: Meta[]): Meta[] {
