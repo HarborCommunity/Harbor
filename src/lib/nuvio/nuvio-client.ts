@@ -135,10 +135,21 @@ export function isNuvioSignedIn(): boolean {
   );
 }
 
-/**
- * Refreshes an expired Nuvio session token
- */
-export async function refreshNuvioSession(): Promise<NuvioSession | null> {
+let renewing: { from: string; session: Promise<NuvioSession | null> } | null = null;
+
+/** Refreshes an expired Nuvio session token. Whoever asks meanwhile gets the same one. */
+export function refreshNuvioSession(): Promise<NuvioSession | null> {
+  const from = loadNuvioState().session?.refresh_token;
+  if (!from) return Promise.resolve(null);
+  if (renewing?.from === from) return renewing.session;
+  const session = renew().finally(() => {
+    if (renewing?.session === session) renewing = null;
+  });
+  renewing = { from, session };
+  return session;
+}
+
+async function renew(): Promise<NuvioSession | null> {
   const state = loadNuvioState();
   if (!state.session?.refresh_token) return null;
   const initialRefreshToken = state.session.refresh_token;
@@ -194,12 +205,26 @@ export async function refreshNuvioSession(): Promise<NuvioSession | null> {
     ) {
       return null;
     }
-    saveNuvioState({ ...currentState, session: refreshed });
+    // The same person with a new key. Said aloud, everything that is theirs would be read anew.
+    saveNuvioState({ ...currentState, session: refreshed }, { silent: true });
     return refreshed;
   } catch (err) {
     console.warn("[nuvio] token refresh failed", err);
     return null;
   }
+}
+
+/** So long a key is not renewed again that was refused right after it was made. */
+const REFUSED_MS = 60_000;
+let refused: { key: string; at: number } | null = null;
+
+/** The key to try once more after `old` was refused, null for none. */
+async function keyAfter(old: string): Promise<string | null> {
+  const now = loadNuvioState().session?.access_token;
+  // Somebody else has renewed it since.
+  if (now && now !== old) return now;
+  if (refused?.key === old && Math.abs(Date.now() - refused.at) < REFUSED_MS) return null;
+  return (await refreshNuvioSession())?.access_token ?? null;
 }
 
 /**
@@ -246,11 +271,12 @@ export async function nuvioFetch(
   if (res.status === 401 && session?.refresh_token) {
     // Retry once after refresh
     checkOwner();
-    const refreshed = await refreshNuvioSession();
+    const key = await keyAfter(session.access_token);
     checkOwner();
-    if (refreshed?.access_token) {
-      headers.set("Authorization", `Bearer ${refreshed.access_token}`);
+    if (key) {
+      headers.set("Authorization", `Bearer ${key}`);
       res = await fetch(url, { ...options, headers });
+      if (res.status === 401) refused = { key, at: Date.now() };
     }
   }
 

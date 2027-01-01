@@ -248,8 +248,8 @@ test("after signing out nothing is kept for the account that was here", async ()
 
 test("a change of the profiles that waits its turn while the sign-in runs out is not sent", async () => {
   await withTwo(async (family) => {
-    family.endSignIn();
     family.asked.length = 0;
+    family.endSignIn();
     let done: boolean[] = [];
     await act(async () => {
       const changes = [updateNuvioProfile(1, { name: "New" }), deleteNuvioProfile(2)];

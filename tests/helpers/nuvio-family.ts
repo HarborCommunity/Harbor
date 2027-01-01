@@ -145,8 +145,9 @@ export function nuvioFamily(pins: { one?: string; two?: string } = {}) {
     },
     /** It runs out for good: the server takes the key of this PC no more. */
     endSignIn() {
-      family.anHourLater();
+      // First of all: whoever hears of the hour asks at once.
       renewedBy = null;
+      family.anHourLater();
     },
     /** From now on the server is asked by somebody with another account. */
     changeAccount(id: string) {
