@@ -13,6 +13,8 @@ export type TmdbCollection = {
   backdrop?: string;
   parts: Meta[];
   genreCounts?: Record<number, number>;
+  /** TMDB's genre ids of every part, by the id of the title. */
+  partGenres?: Record<string, number[]>;
 };
 
 const cache = new Map<number, { promise: Promise<TmdbCollection | null>; fresh: Freshness }>();
@@ -109,6 +111,9 @@ async function run(key: string, id: number, fresh: Freshness): Promise<TmdbColle
     backdrop: raw.backdrop_path ? `${IMG}/original${raw.backdrop_path}` : undefined,
     parts,
     genreCounts,
+    partGenres: Object.fromEntries(
+      rawParts.map((p: any) => [`tmdb:movie:${p.id}`, p.genre_ids ?? []]),
+    ),
   };
 }
 

@@ -10,7 +10,7 @@ import { useSettings } from "@/lib/settings";
 import { withName } from "@/lib/named-title";
 import { useView } from "@/lib/view";
 import { CollectionRow } from "./detail/collection-row";
-import { dropUnreleased, dropUnsafeGenres } from "./kids/kids-filter";
+import { dropUnreleased, onlyForChildren } from "./kids/kids-filter";
 import { KidsEpisodes } from "./kids-detail/kids-episodes";
 
 export function KidsDetailView({
@@ -56,11 +56,8 @@ export function KidsDetailView({
   const genres = (detail?.genres?.length ? detail.genres : base?.genres) ?? [];
   const runtime = detail?.runtime;
   const year = meta.releaseInfo || base?.releaseInfo;
-  const recs = dropUnsafeGenres(
-    dropUnreleased(
-      dedupe([...(detail?.recommendations ?? []), ...(detail?.similar ?? [])], meta.id),
-    ),
-  );
+  const related = dropUnreleased([...(detail?.recommendations ?? []), ...(detail?.similar ?? [])]);
+  const recs = dedupe(onlyForChildren(related, detail?.relatedGenres), meta.id);
 
   const onPlay = () => {
     const isSeries = meta.type === "series";

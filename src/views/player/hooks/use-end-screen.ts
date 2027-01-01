@@ -3,7 +3,9 @@ import type { Meta } from "@/lib/cinemeta";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
 import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
 import { isNaturalEnd } from "@/lib/player/playback-end";
+import { useActiveKid } from "@/lib/profiles";
 import { loadMoreLikeThis } from "@/lib/recommendations";
+import { nextForChildren } from "@/views/kids/kids-filter";
 import type { PlayerSrc } from "@/lib/view";
 import { isFinalSeriesEpisode } from "@/lib/player/series-finale";
 import { animeSeriesFromStreamId } from "@/lib/series-episodes";
@@ -62,6 +64,7 @@ export function useEndScreen(params: {
     onClose,
   } = params;
 
+  const isKid = useActiveKid() != null;
   const watchedFlags = useWatchedFlagIds();
   const movieWatched = useMovieWatchedIds();
   const externalWatched = useSyncExternalStore(subscribeExternalWatched, externalWatchedIds);
@@ -237,7 +240,7 @@ export function useEndScreen(params: {
     setPreparedUrl(null);
     const animeId = animeSeriesFromStreamId(src.episode?.kitsuStreamId);
     const recommendationMeta = animeId ? { ...src.meta, id: animeId } : src.meta;
-    void loadMoreLikeThis(recommendationMeta, tmdbKey)
+    void loadMoreLikeThis(recommendationMeta, tmdbKey, isKid ? nextForChildren : undefined)
       .catch(() => [])
       .then(async (list) => {
         if (!alive) return;
@@ -264,6 +267,7 @@ export function useEndScreen(params: {
     src.meta,
     src.episode?.kitsuStreamId,
     tmdbKey,
+    isKid,
   ]);
 
   // Countdown. Any interaction cancels it for the rest of this screen.
