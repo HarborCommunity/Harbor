@@ -1,6 +1,7 @@
 import { AnilistApiError, anilistRequest } from "./client";
 import type { AnilistListGroup, AnilistMediaEntry, MediaListStatus } from "./types";
 import { validateAnilistSession } from "./validate";
+import { wholeLists } from "./whole-lists";
 
 const COLLECTION_QUERY = `query ($userId: Int) {
   MediaListCollection(userId: $userId, type: ANIME) {
@@ -61,8 +62,9 @@ export function readCachedCollection(userId: number): AnilistListGroup[] | null 
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { groups?: AnilistListGroup[] };
     if (!parsed || !Array.isArray(parsed.groups)) return null;
-    memCache.set(userId, parsed.groups);
-    return parsed.groups;
+    const groups = wholeLists(parsed.groups);
+    memCache.set(userId, groups);
+    return groups;
   } catch {
     return null;
   }
@@ -112,7 +114,7 @@ export async function fetchMediaListCollection(userId: number): Promise<AnilistL
         throw e;
       },
     );
-    const groups = buildGroups(data.MediaListCollection?.lists ?? []);
+    const groups = buildGroups(wholeLists(data.MediaListCollection?.lists));
     writeCachedCollection(userId, groups);
     return groups;
   })();
