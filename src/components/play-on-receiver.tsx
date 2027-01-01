@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
 import type { Meta, MetaType } from "@/lib/cinemeta";
 import { hostTrustStore, verifyPlayOnFrame, type HostTrustStore } from "@/lib/lan-trust-host";
 import { deviceOptions } from "@/lib/devices/network";
+import { useActiveProfileIsKid } from "@/lib/profiles";
 import { queueAdd } from "@/lib/queue";
+import { useSettings } from "@/lib/settings";
 import type { PlayEpisode } from "@/lib/view";
 import { isTauri } from "./play-on-lan";
 
@@ -51,21 +53,36 @@ function toEpisode(command: InboundQueue): PlayEpisode | undefined {
 }
 
 export function PlayOnReceiver() {
+  const isChild = useActiveProfileIsKid();
+  const { tmdbKey } = useSettings().settings;
+  const mayQueue = useEffectEvent(async (meta: Meta) => {
+    if (!isChild) return true;
+    const { mayChildHave } = await import("@/lib/made-for-children");
+    return mayChildHave(tmdbKey, meta);
+  });
   useEffect(() => {
     if (!isTauri) return;
     let cancelled = false;
     let unlisten: (() => void) | null = null;
+    let last = Promise.resolve();
     void listen<{ clientId: number; raw: string; authed?: boolean }>("remote://cmd", (event) => {
       const raw = event.payload?.raw;
       if (!raw || !raw.includes("queueMeta")) return;
-      void readQueueCommand(
+      const read = readQueueCommand(
         raw,
         event.payload.authed === true,
         hostTrustStore(),
         () => deviceOptions().remote,
-      ).then((command) => {
-        if (command) queueAdd(toMeta(command), toEpisode(command));
-      });
+      );
+      // One after the other: a title that is looked up for longer keeps its place.
+      last = last
+        .then(async () => {
+          const command = await read;
+          if (!command) return;
+          const meta = toMeta(command);
+          if (await mayQueue(meta)) queueAdd(meta, toEpisode(command));
+        })
+        .catch(() => {});
     }).then((stop) => {
       if (cancelled) stop();
       else unlisten = stop;

@@ -234,11 +234,11 @@ const uniqByName = (entries: Array<{ id: number; name: string }>): PersonRef[] =
   return out;
 };
 
-export async function tmdbDetails(
+/** What TMDB calls a title. Null: it does not know it, or has not answered. */
+export async function tmdbRefOf(
   key: string,
-  meta: Meta,
-  lang?: string,
-): Promise<TmdbDetail | null> {
+  meta: Pick<Meta, "id" | "type">,
+): Promise<{ kind: "movie" | "tv"; id: string } | null> {
   if (!key) return null;
   let kind: "movie" | "tv";
   let id: string;
@@ -278,6 +278,17 @@ export async function tmdbDetails(
   } else {
     return null;
   }
+  return { kind, id };
+}
+
+export async function tmdbDetails(
+  key: string,
+  meta: Meta,
+  lang?: string,
+): Promise<TmdbDetail | null> {
+  const ref = await tmdbRefOf(key, meta);
+  if (!ref) return null;
+  const { kind, id } = ref;
 
   const settings = loadStoredSettings();
   const metaLang = lang ?? (effectiveTmdbLanguage() || "en");
