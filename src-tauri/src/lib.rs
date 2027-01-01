@@ -132,6 +132,8 @@ mod mpv_preload;
 #[cfg(target_os = "linux")]
 mod linux_gamescope;
 #[cfg(target_os = "linux")]
+mod linux_gpu;
+#[cfg(target_os = "linux")]
 mod linux_hdr;
 #[cfg(target_os = "linux")]
 mod mpv_render_linux;
@@ -1051,6 +1053,8 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
     }
     #[cfg(any(windows, target_os = "linux"))]
     svp::prime_svp_env();
+    #[cfg(target_os = "linux")]
+    linux_gpu::configure_linux_gpu();
     #[cfg(target_os = "linux")]
     mpv_render_linux::configure_linux_graphics();
     #[cfg(windows)]
@@ -2239,6 +2243,8 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
             cf_relay::cf_deploy_relay,
             cf_relay::cf_delete_relay,
             cf_relay::cf_relay_status,
+            #[cfg(target_os = "linux")]
+            linux_gpu::linux_gpus,
             mpv::mpv_probe,
             mpv::mpv_start,
             mpv::mpv_keypress,

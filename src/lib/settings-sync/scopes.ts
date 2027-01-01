@@ -397,6 +397,7 @@ export const SETTING_SCOPES: Record<keyof Settings, SettingScope> = {
   mpvQuality: "device",
   mpvHwdec: "device",
   mpvRenderer: "device",
+  linuxGpu: "device",
   uiGraphicsBackend: "device",
   mpvForceYuv420p: "device",
   mpvBufferBoost: "device",

@@ -8,6 +8,7 @@ import { Section, Segmented, ToggleRow } from "./shared";
 import { SettingRow } from "./kit";
 import { isTauri } from "./player-panel/internals";
 import { QualityProfile } from "./mpv-panel/profile";
+import { LinuxGpuSection } from "./mpv-panel/gpu-section";
 import { BufferSizeSection } from "./mpv-panel/buffer";
 import { DiskCacheSection } from "./mpv-panel/disk-cache";
 import { PictureDialsSection, ColorHdrSection } from "./mpv-panel/dials";
@@ -72,6 +73,8 @@ export function MpvPanel() {
           >
             <QualityProfile />
           </Section>
+
+          <LinuxGpuSection />
 
           <Section title={t("Hardware acceleration")}>
             <SettingRow

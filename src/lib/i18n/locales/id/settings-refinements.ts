@@ -992,6 +992,11 @@ const settingsRefinements: Record<string, string> = {
   "Show {label}, or drag it onto the player": "Tampilkan {label}, atau seret ke pemutar",
   "Open the layout editor over the video, without leaving playback.":
     "Buka editor tata letak di atas video, tanpa meninggalkan pemutaran.",
+  "Graphics card": "Kartu grafis",
+  "Choose which graphics card Harbor and the player use. Restart Harbor to apply.":
+    "Pilih kartu grafis yang dipakai Harbor dan pemutar. Mulai ulang Harbor untuk menerapkan.",
+  "Let the system pick the graphics card.": "Biarkan sistem memilih kartu grafis.",
+  "Restart Harbor": "Mulai ulang Harbor",
   Example: "Contoh",
   "Sign in to your Harbor account to link Discord once for all your devices.":
     "Masuk ke akun Harbor Anda untuk menautkan Discord sekali saja di semua perangkat.",
