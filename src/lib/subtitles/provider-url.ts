@@ -72,18 +72,22 @@ function isPublicIpv6(segments: readonly number[]): boolean {
   return true;
 }
 
-export function isPublicNetworkHost(hostname: string): boolean {
-  const host = hostname
+/** Suffixes that public DNS never serves. */
+const HOME_SUFFIXES = [".local", ".lan", ".internal", ".home.arpa", ".home", ".localdomain"];
+
+function plainHost(hostname: string): string {
+  return hostname
     .replace(/^\[|\]$/gu, "")
     .replace(/\.$/u, "")
     .toLowerCase();
+}
+
+export function isPublicNetworkHost(hostname: string): boolean {
+  const host = plainHost(hostname);
   if (
     host === "localhost" ||
     host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".lan") ||
-    host.endsWith(".internal") ||
-    host.endsWith(".home.arpa")
+    HOME_SUFFIXES.some((suffix) => host.endsWith(suffix))
   ) {
     return false;
   }
@@ -91,7 +95,7 @@ export function isPublicNetworkHost(hostname: string): boolean {
   if (ipv4) return isPublicIpv4(ipv4);
   const ipv6 = ipv6Segments(host);
   if (ipv6) return isPublicIpv6(ipv6);
-  return Boolean(host);
+  return host.includes(".");
 }
 
 /** Provider-derived subtitles may only cross the public HTTP(S) boundary. */
@@ -131,6 +135,19 @@ export function isLocalAddonSubtitleUrl(rawUrl: string, addonBase: string): bool
       return false;
     }
     return sameLocalOrigin(url, base);
+  } catch {
+    return false;
+  }
+}
+
+/** Same origin as the user's own addon at an address that is neither public nor surely local, such as `nas` or a VPN address. */
+export function isHomeAddonSubtitleUrl(rawUrl: string, addonBase: string): boolean {
+  try {
+    const url = new URL(rawUrl);
+    if (!/^https?:$/u.test(url.protocol) || url.username || url.password) return false;
+    const { hostname, origin } = new URL(addonBase);
+    if (isPublicNetworkHost(hostname) || isLocalNetworkHostName(hostname)) return false;
+    return url.origin === origin;
   } catch {
     return false;
   }

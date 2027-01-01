@@ -322,6 +322,7 @@ function TrackRow({
                   format: result.format,
                   downloadAuth: result.downloadAuth,
                   localTrusted: result.localTrusted === true,
+                  providerDerived: result.homeNetwork ? false : undefined,
                   label: t("Subtitle"),
                 })
             : undefined,

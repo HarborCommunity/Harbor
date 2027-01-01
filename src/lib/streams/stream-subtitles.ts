@@ -1,4 +1,4 @@
-import { isLocalAddonSubtitleUrl } from "@/lib/subtitles/provider-url";
+import { isHomeAddonSubtitleUrl, isLocalAddonSubtitleUrl } from "@/lib/subtitles/provider-url";
 import type { StreamSubtitle } from "./types";
 
 export type StreamSubtitleSeed = {
@@ -6,6 +6,8 @@ export type StreamSubtitleSeed = {
   lang?: string;
   id?: string;
   trustedSource?: boolean;
+  /** See SubResult.homeNetwork. */
+  homeNetwork?: boolean;
 };
 
 /**
@@ -25,6 +27,9 @@ export function streamSubtitles(stream: {
     id: s.id,
     ...(stream.addonUrl && isLocalAddonSubtitleUrl(s.url, stream.addonUrl)
       ? { trustedSource: true as const }
+      : {}),
+    ...(stream.addonUrl && isHomeAddonSubtitleUrl(s.url, stream.addonUrl)
+      ? { homeNetwork: true as const }
       : {}),
   }));
 }

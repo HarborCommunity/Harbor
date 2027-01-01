@@ -6,7 +6,7 @@ import { subtitleTrackDownloadHeaders } from "@/lib/subtitles/provider-auth";
 import { isGeneratedLangLabel, normalizeLang } from "@/lib/subtitles/language";
 import { normalizeArabicForMatch } from "@/lib/subtitles/arabic-normalize";
 import { gatherSubtitleAddons } from "@/lib/subtitles/addon-source";
-import type { SubResult, SubSearchQuery } from "@/lib/subtitles/types";
+import type { SubResult, SubSearchQuery, SubtitleReach } from "@/lib/subtitles/types";
 import type { Addon } from "@/lib/addons";
 import type { PipelineContext, ConsensusResult } from "./pipeline";
 
@@ -92,7 +92,7 @@ export function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
-type Candidate = {
+type Candidate = SubtitleReach & {
   url: string;
   lang: string;
   source: string;
@@ -258,7 +258,7 @@ export async function prepareConsensusCandidate(
         requestHeaders: subtitleTrackDownloadHeaders(
           r.downloadAuth,
           r.url,
-          r.localTrusted !== true,
+          r.localTrusted !== true && r.homeNetwork !== true,
         ),
       });
       try {
@@ -269,6 +269,8 @@ export async function prepareConsensusCandidate(
           url: r.url,
           lang: r.lang,
           source: r.source,
+          localTrusted: r.localTrusted,
+          homeNetwork: r.homeNetwork,
           format: prepared.format,
           downloads: r.downloads ?? 0,
           hashMatch: typeof r.hash === "string" && r.hash.length > 0,
@@ -388,7 +390,14 @@ export async function runConsensus(
     return {
       verdict: "wrong",
       bestCandidate: best
-        ? { url: best.url, lang: best.lang, source: best.source, format: best.format }
+        ? {
+            url: best.url,
+            lang: best.lang,
+            source: best.source,
+            format: best.format,
+            localTrusted: best.localTrusted,
+            homeNetwork: best.homeNetwork,
+          }
         : null,
       agreement,
       textAnchors: null,

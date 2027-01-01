@@ -1416,7 +1416,8 @@ export function createHtml5Bridge(): PlayerBridge {
         for (let i = 0; i < src.subtitles.length; i++) {
           const s = src.subtitles[i];
           if (retained.some((t) => t.originalUrl === s.url)) continue;
-          if (s.trustedSource !== true && !isSafeProviderSubtitleUrl(s.url)) continue;
+          const home = s.homeNetwork === true;
+          if (!home && s.trustedSource !== true && !isSafeProviderSubtitleUrl(s.url)) continue;
           const track: SubTrack = {
             id: s.id ?? `seed-${i}`,
             url: s.url,
@@ -1428,7 +1429,7 @@ export function createHtml5Bridge(): PlayerBridge {
             loading: false,
             metadata: {
               originalUrl: s.url,
-              providerDerived: s.trustedSource !== true,
+              providerDerived: s.trustedSource !== true && !home,
               localTrusted: s.trustedSource === true,
               autoSelectionEligible: false,
             },

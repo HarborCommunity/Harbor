@@ -122,6 +122,8 @@ export type PlayerSource = {
     m?: string;
     /** The path came from the user's local library or a configured home server, not an addon. */
     trustedSource?: boolean;
+    /** See SubResult.homeNetwork. */
+    homeNetwork?: boolean;
   }[];
   notWebReady?: boolean;
   startAtSec?: number;

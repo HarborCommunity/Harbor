@@ -28,7 +28,13 @@ export type DirectLink = {
   filesize?: number;
   headers?: Record<string, string>;
   notWebReady?: boolean;
-  subtitles?: Array<{ url: string; lang?: string; id?: string; trustedSource?: boolean }>;
+  subtitles?: Array<{
+    url: string;
+    lang?: string;
+    id?: string;
+    trustedSource?: boolean;
+    homeNetwork?: boolean;
+  }>;
   /** The provider's own listing entry for the file this link serves. */
   fileIdentity?: FileIdentity;
 };

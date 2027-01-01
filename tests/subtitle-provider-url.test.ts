@@ -44,6 +44,8 @@ test("provider subtitles accept only public HTTP(S) URLs", () => {
   assert.equal(isSafeProviderSubtitleUrl("https://cdn.example.com/subtitle.srt"), true);
   assert.equal(isSafeProviderSubtitleUrl("http://1.1.1.1/subtitle.srt"), true);
   assert.equal(isPublicNetworkHost("2606:4700:4700::1111"), true);
+  assert.equal(isPublicNetworkHost("nas"), false, "one word only answers at home");
+  assert.equal(isPublicNetworkHost("nas."), false);
 });
 
 test("provider result aggregation drops unsafe URLs before ranking", () => {

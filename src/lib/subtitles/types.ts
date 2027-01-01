@@ -73,7 +73,12 @@ export type SubResult = {
    * exemption instead of the public-network-only policy.
    */
   localTrusted?: boolean;
+  /** Lifts the public-only limit only: Harbor's own download still refuses loopback and link-local. See isHomeAddonSubtitleUrl. */
+  homeNetwork?: boolean;
 };
+
+/** What a download of this result may reach beyond public addresses. */
+export type SubtitleReach = Pick<SubResult, "localTrusted" | "homeNetwork">;
 
 export type SubtitleLoadMetadata = {
   format?: "srt" | "vtt" | "ass" | "ssa" | "sub";

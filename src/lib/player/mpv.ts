@@ -418,7 +418,9 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
     for (const subtitle of orderedSeeds) {
       if (expectedLoadId !== mediaLoadId) return;
       const originalUrl = subtitle.url;
-      if (subtitle.trustedSource !== true && !isSafeProviderSubtitleUrl(originalUrl)) continue;
+      const home = subtitle.homeNetwork === true;
+      if (!home && subtitle.trustedSource !== true && !isSafeProviderSubtitleUrl(originalUrl))
+        continue;
       let mpvUrl = originalUrl;
       let cleanup: (() => void) | null = null;
       let preparedFormat: SubtitleLoadMetadata["format"];
@@ -431,7 +433,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
             requestHeaders: subtitleTrackDownloadHeaders(
               undefined,
               mpvUrl,
-              subtitle.trustedSource !== true,
+              subtitle.trustedSource !== true && !home,
             ),
             allowLocalNetwork: subtitle.trustedSource === true,
           });
@@ -459,6 +461,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         originalUrl,
         format: preparedFormat,
         ...(subtitle.trustedSource === true ? { localTrusted: true } : {}),
+        providerDerived: subtitle.trustedSource !== true && !home,
         prepared: cleanup != null,
         autoSelectionEligible: false,
       };

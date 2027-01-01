@@ -153,6 +153,7 @@ export function subtitleLoadMetadataOf(result: SubResult): SubtitleLoadMetadata 
     // A same-origin local-addon subtitle is not provider-downloaded content:
     // it must skip the public-network-only policy and may use local networking.
     ...(result.localTrusted === true ? { providerDerived: false, localTrusted: true } : {}),
+    ...(result.homeNetwork === true ? { providerDerived: false } : {}),
     originalUrl: result.url,
     refreshable: result.source === "addon",
     // A generated offer ("Make Hindi") is an on-demand translation, not a file:

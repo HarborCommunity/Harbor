@@ -10,6 +10,8 @@ import * as failures from "../../src/lib/player/mpv-failure.ts";
 import * as translationJobs from "../../src/lib/subtitles/translation-jobs.ts";
 import * as addedSubs from "../../src/lib/subtitles/added-subs.ts";
 import * as language from "../../src/lib/subtitles/language.ts";
+import * as providerAuth from "../../src/lib/subtitles/provider-auth.ts";
+import * as providerUrl from "../../src/lib/subtitles/provider-url.ts";
 import * as pauseTrace from "../../src/lib/player/pause-trace.ts";
 import * as tuning from "../../src/lib/player/mpv-tuning.ts";
 import {
@@ -118,7 +120,7 @@ export function mpvBridgeHarness(
       prepareSubtitle: (input: { url: string }) => prepare(input),
       SubtitlePreparationError: RealSubtitlePreparationError,
     },
-    "@/lib/subtitles/provider-auth": { subtitleTrackDownloadHeaders: () => undefined },
+    "@/lib/subtitles/provider-auth": providerAuth,
     "@/lib/subtitles/prepared-registry": { takePreparedSubtitle: () => null },
     "@/lib/subtitles/limit-signal": { markLimitReached() {} },
     "@/lib/subtitles/pending-subs": {
@@ -148,7 +150,7 @@ export function mpvBridgeHarness(
     "./prepared-subtitle-cleanups": cleanups,
     "./subtitle-selection": selection,
     "@/lib/subtitles/seed-batch": seeds,
-    "@/lib/subtitles/provider-url": { isSafeProviderSubtitleUrl: () => true },
+    "@/lib/subtitles/provider-url": providerUrl,
     "./bridge": {
       ...snapshots,
       initialPlayerSnapshot: () => ({ ...snapshots.emptySnapshot, ...prefs }),

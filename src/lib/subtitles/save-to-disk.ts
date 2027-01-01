@@ -19,6 +19,8 @@ export type SaveSubtitleOptions = {
   downloadAuth?: SubtitleDownloadAuth;
   /** See SubResult.localTrusted: same-origin subtitle of a user-installed local addon. */
   localTrusted?: boolean;
+  /** False for a track that may leave public addresses; without it localTrusted decides. */
+  providerDerived?: boolean;
 };
 
 function localPathFromUrl(url: string): string {
@@ -87,7 +89,7 @@ export async function prepareSubtitleForSave(
         requestHeaders: subtitleTrackDownloadHeaders(
           opts.downloadAuth,
           url,
-          opts.localTrusted !== true,
+          opts.providerDerived ?? opts.localTrusted !== true,
         ),
       })
     : prepareNonNetworkSubtitle(url, hints);

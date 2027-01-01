@@ -273,9 +273,10 @@ export function createExternalMpvBridge(opts: ExternalMpvOptions): PlayerBridge 
       seenSubs = new Set();
       titleUses = new Map();
       for (const s of src.subtitles ?? []) {
-        // Like Harbor's own players, an addon's link must be public unless the addon runs locally.
+        // Like Harbor's own players, an addon's link must be public unless the addon runs at home.
         if (!/^https?:\/\//i.test(s.url)) continue;
-        if (s.trustedSource !== true && !isSafeProviderSubtitleUrl(s.url)) continue;
+        if (!s.homeNetwork && s.trustedSource !== true && !isSafeProviderSubtitleUrl(s.url))
+          continue;
         // A stream can list the same subtitle twice, and mpv only needs it once.
         if (seenSubs.has(`url:${s.url}`)) continue;
         seenSubs.add(`url:${s.url}`);

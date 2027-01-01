@@ -95,6 +95,7 @@ export function MoreMenu({
           format: selectedSub?.format,
           downloadAuth: selectedSub?.downloadAuth,
           localTrusted: selectedSub?.localTrusted === true,
+          providerDerived: selectedSub?.providerDerived,
           label: t("Subtitle"),
         }).then((r) => r === "ok"),
     });

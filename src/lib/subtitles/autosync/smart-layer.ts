@@ -278,6 +278,8 @@ export function wrongContentOutcome(
         format: cand.format === "vtt" ? "vtt" : "srt",
         lang: cand.lang,
         source: cand.source,
+        localTrusted: cand.localTrusted,
+        homeNetwork: cand.homeNetwork,
       },
       evidence,
       tiersRun,

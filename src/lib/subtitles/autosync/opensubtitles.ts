@@ -3,7 +3,8 @@ import { safeFetch } from "@/lib/safe-fetch";
 import { dwarn } from "@/lib/debug";
 import { normalizeLang } from "@/lib/subtitles/language";
 import { prepareSubtitle } from "@/lib/subtitles/prepare";
-import { providerSubtitleDownloadHeaders } from "@/lib/subtitles/provider-auth";
+import { subtitleTrackDownloadHeaders } from "@/lib/subtitles/provider-auth";
+import type { SubtitleReach } from "@/lib/subtitles/types";
 
 const API_BASE = "https://api.opensubtitles.com/api/v1";
 const POS_TTL_MS = 30 * 24 * 3600 * 1000;
@@ -269,7 +270,7 @@ function osFileId(url: string): number | null {
 }
 
 export async function resolveSwapCues(
-  subSwap: { url: string; format?: "srt" | "vtt" | null },
+  subSwap: SubtitleReach & { url: string; format?: "srt" | "vtt" | null },
   cfg: OsConfig,
 ): Promise<SwapCues | null> {
   let fetchUrl = subSwap.url;
@@ -284,7 +285,12 @@ export async function resolveSwapCues(
     prepared = await prepareSubtitle({
       url: fetchUrl,
       format: subSwap.format ?? undefined,
-      requestHeaders: providerSubtitleDownloadHeaders(undefined, fetchUrl),
+      requestHeaders: subtitleTrackDownloadHeaders(
+        undefined,
+        fetchUrl,
+        !subSwap.localTrusted && !subSwap.homeNetwork,
+      ),
+      allowLocalNetwork: subSwap.localTrusted === true,
     });
   } catch (e) {
     dwarn("[os-hash] swap parse failed", e);

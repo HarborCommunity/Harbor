@@ -1,3 +1,4 @@
+import type { SubtitleReach } from "@/lib/subtitles/types";
 import {
   fuseConfidence,
   isAgreeingSignal,
@@ -51,7 +52,12 @@ import {
 
 export type SourceKind = "local" | "http" | "hls" | "debrid" | "torrent";
 
-export type ConsensusCandidate = { url: string; lang: string; source: string; format?: string };
+export type ConsensusCandidate = SubtitleReach & {
+  url: string;
+  lang: string;
+  source: string;
+  format?: string;
+};
 export type ConsensusResult = {
   verdict: "right" | "wrong" | "unknown";
   bestCandidate: ConsensusCandidate | null;
@@ -160,7 +166,7 @@ export type PipelineOptions = {
 export type PipelineOutcome = {
   decision: GateDecision;
   candidate: SyncTransform | null;
-  subSwap?: { url: string; format: "srt" | "vtt"; lang?: string; source?: string };
+  subSwap?: SubtitleReach & { url: string; format: "srt" | "vtt"; lang?: string; source?: string };
   evidence: SignalEvidence[];
   tiersRun: TierId[];
   bestEffort?: boolean;

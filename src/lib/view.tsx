@@ -131,6 +131,8 @@ export type PlayerSrc = {
     id?: string;
     /** The path came from the user's local library or a configured home server, not an addon. */
     trustedSource?: boolean;
+    /** See SubResult.homeNetwork. */
+    homeNetwork?: boolean;
   }>;
   subtitlePreselect?: {
     off: boolean;
