@@ -5382,6 +5382,8 @@ pub async fn mpv_stop(app: AppHandle, state: State<'_, MpvState>) -> Result<(), 
             *guard = None;
         }
     }
+    #[cfg(target_os = "linux")]
+    crate::temp_prune::drop_os_page_cache();
     let _ = app;
     Ok(())
 }

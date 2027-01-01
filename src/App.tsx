@@ -121,6 +121,7 @@ import { emitListToast, ListToastHost } from "@/components/lists/list-toast";
 import { useT } from "@/lib/i18n";
 import { DiagnosticsConsentHost } from "@/components/diagnostics/diagnostics-consent-host";
 import { AnnouncementGlobal } from "@/components/announcement-global";
+import { ContinuePrompt } from "@/components/continue-prompt";
 import { TogetherChatToast } from "@/components/together-chat-toast";
 import { TogetherCursors } from "@/components/together-cursors";
 import { TogetherHostLeavingPrompt } from "@/components/together-host-leaving-prompt";
@@ -809,6 +810,7 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                     </Profiled>
                                                     <PageContextNavigationDialogs />
                                                     <AnnouncementGlobal />
+                                                    {!isRemoteRoute() && <ContinuePrompt />}
                                                     <WatchLocalModal />
                                                     <LocalEpisodesModal />
                                                     <LocalVersionsModal />
