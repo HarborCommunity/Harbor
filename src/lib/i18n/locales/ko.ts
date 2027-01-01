@@ -481,6 +481,7 @@ const ko: Record<string, string> = {
   ...playerWords,
   ...pickerWords,
   ...awardWords,
+  ...autoDownload,
   ...sourceFailure,
   ...profilePrivacy,
   ...letterboxd,
@@ -496,4 +497,5 @@ import castStudio from "./ko/cast-studio";
 import externalAudio from "./ko/external-audio";
 import themeHarbor from "./ko/theme-harbor";
 import awardWords from "./ko/award-words";
+import autoDownload from "./ko/auto-download";
 import audioMemory from "./ko/audio-memory";

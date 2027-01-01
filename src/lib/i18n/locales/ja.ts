@@ -522,6 +522,7 @@ const ja: Record<string, string> = {
   ...playerWords,
   ...pickerWords,
   ...awardWords,
+  ...autoDownload,
   ...sourceFailure,
   ...profilePrivacy,
   ...letterboxd,
@@ -537,4 +538,5 @@ import castStudio from "./ja/cast-studio";
 import externalAudio from "./ja/external-audio";
 import themeHarbor from "./ja/theme-harbor";
 import awardWords from "./ja/award-words";
+import autoDownload from "./ja/auto-download";
 import audioMemory from "./ja/audio-memory";

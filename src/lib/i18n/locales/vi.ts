@@ -522,6 +522,7 @@ const vi: Record<string, string> = {
   ...playerWords,
   ...pickerWords,
   ...awardWords,
+  ...autoDownload,
   ...sourceFailure,
   ...profilePrivacy,
   ...letterboxd,
@@ -537,4 +538,5 @@ import castStudio from "./vi/cast-studio";
 import externalAudio from "./vi/external-audio";
 import themeHarbor from "./vi/theme-harbor";
 import awardWords from "./vi/award-words";
+import autoDownload from "./vi/auto-download";
 import audioMemory from "./vi/audio-memory";

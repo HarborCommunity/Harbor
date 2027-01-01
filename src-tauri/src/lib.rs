@@ -12,6 +12,8 @@ mod cast_subs;
 mod cast_transcode;
 mod child_pipe;
 #[cfg(desktop)]
+mod auto_download_watch;
+#[cfg(desktop)]
 mod context_review;
 mod crash_report;
 mod diagnostics;
@@ -902,6 +904,14 @@ fn harbor_resume_webview(app: tauri::AppHandle) {
     }
 }
 
+/// The launch animation starts from this moment (src/lib/boot-splash/shown.ts).
+#[cfg(desktop)]
+pub(crate) fn announce_main_window(app: &tauri::AppHandle) {
+    use tauri::Emitter;
+    startup_trace::mark_window_shown();
+    let _ = app.emit_to("main", "harbor://main-window-shown", ());
+}
+
 #[cfg(desktop)]
 const REVEAL_FAILSAFE_MS: u64 = 12_000;
 
@@ -914,7 +924,7 @@ fn install_reveal_failsafe(app: &tauri::AppHandle) {
         let Some(window) = handle.get_webview_window("main") else {
             return;
         };
-        if matches!(window.is_visible(), Ok(true)) {
+        if matches!(window.is_visible(), Ok(true)) || auto_download_watch::in_background() {
             return;
         }
         eprintln!(
@@ -1019,6 +1029,9 @@ pub fn run() {
 #[cfg(desktop)]
 pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
     startup_trace::mark_process_start();
+    if auto_download_watch::try_run(|| make_context().config().identifier.clone()) {
+        return;
+    }
     #[cfg(target_os = "linux")]
     private_temp::prepare();
     #[cfg(target_os = "linux")]
@@ -1041,6 +1054,7 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
     }
     let context = make_context();
     context_review::prepare(context.config()).expect("unsafe context review configuration");
+    auto_download_watch::prepare(&context.config().identifier);
     if !cfg!(feature = "context-review") {
         let args: Vec<String> = std::env::args().skip(1).collect();
         if let Some(p) = media_file_from_args(&args) {
@@ -1080,12 +1094,16 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
     #[cfg(not(debug_assertions))]
     let app_builder = app_builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
         use tauri::{Emitter, Manager};
+        if auto_download_watch::is_watcher_start(&args) {
+            return;
+        }
         if let Some(w) = app.get_webview_window("main") {
             let _ = w.show();
             let _ = w.unminimize();
             let _ = w.set_focus();
             #[cfg(windows)]
             force_show_foreground(&w);
+            auto_download_watch::show_requested(app);
         } else {
             eprintln!("[harbor::single-instance] no main window to focus, releasing the lock");
             app.exit(0);
@@ -1180,6 +1198,7 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
         .on_page_load(|webview, payload| {
             if webview.label() == "main"
                 && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
+                && !auto_download_watch::in_background()
             {
                 use tauri::Emitter;
                 let _ = webview.window().show();
@@ -1241,6 +1260,7 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
             #[cfg(not(windows))]
             display_fit::install(app.handle());
             install_reveal_failsafe(app.handle());
+            auto_download_watch::guard_background(app.handle());
             #[cfg(not(windows))]
             ensure_window_on_screen(&app.handle());
             #[cfg(target_os = "macos")]
@@ -1883,6 +1903,11 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
             harbor_flush_done,
             harbor_startup_ready,
             startup_trace::startup_timeline,
+            auto_download_watch::auto_download_watch_status,
+            auto_download_watch::auto_download_watch_set,
+            auto_download_watch::auto_download_watch_due,
+            auto_download_watch::auto_download_background_alive,
+            auto_download_watch::auto_download_background_done,
             close_aux_windows,
             desktop_notify::send_clickable_notification,
             installer_handoff::handoff_probe,
@@ -2424,6 +2449,19 @@ pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
         .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {
+            // macOS asks the running app to open again instead of starting a second one.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = &event {
+                use tauri::Manager;
+                let visible = app_handle
+                    .get_webview_window("main")
+                    .is_some_and(|window| window.is_visible().unwrap_or(false));
+                if !visible {
+                    if let Err(error) = tray::dispatch(app_handle, "tray_show") {
+                        eprintln!("[harbor::reopen] {error}");
+                    }
+                }
+            }
             // Native teardown can block (audio, librespot, torrents). Running it on the window
             // thread used to leave a hung process with a dead tray icon whenever one step stalled.
             if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {
@@ -2488,6 +2526,7 @@ fn teardown_then_exit(app: &tauri::AppHandle, code: i32) {
             std::process::exit(code);
         });
         shutdown_services(&app);
+        auto_download_watch::hand_over(code);
         SHUTDOWN_FINISHED.store(true, std::sync::atomic::Ordering::SeqCst);
         app.exit(code);
     });

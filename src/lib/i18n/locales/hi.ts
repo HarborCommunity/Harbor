@@ -465,6 +465,7 @@ const hi: Record<string, string> = {
   ...playerWords,
   ...pickerWords,
   ...awardWords,
+  ...autoDownload,
   ...sourceFailure,
   ...profilePrivacy,
   ...letterboxd,
@@ -480,4 +481,5 @@ import castStudio from "./hi/cast-studio";
 import externalAudio from "./hi/external-audio";
 import themeHarbor from "./hi/theme-harbor";
 import awardWords from "./hi/award-words";
+import autoDownload from "./hi/auto-download";
 import audioMemory from "./hi/audio-memory";

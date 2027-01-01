@@ -5,6 +5,8 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 export const CHECK_INTERVAL_MS = 6 * HOUR_MS;
+/** Harbor has to start for a check while it is closed, so without a new episode once a day is enough. */
+export const WATCH_INTERVAL_MS = 24 * HOUR_MS;
 /** Sources rarely exist the minute an episode airs. */
 export const AFTER_AIR_MS = 10 * MINUTE_MS;
 export const RETRY_MS = HOUR_MS;
@@ -41,10 +43,14 @@ export function outAt(airDate: number): number {
  * When a series is due: soon after its next episode airs, every hour while a new episode is still
  * missing, and otherwise every six hours.
  */
-export function seriesCheckAt(series: AutoDlSeries, now: number): number {
+export function seriesCheckAt(
+  series: AutoDlSeries,
+  now: number,
+  intervalMs = CHECK_INTERVAL_MS,
+): number {
   if (series.lastCheckedAt == null) return Math.min(series.addedAt, now);
   const checkedAt = Math.min(series.lastCheckedAt, now);
-  let due = checkedAt + CHECK_INTERVAL_MS;
+  let due = checkedAt + intervalMs;
 
   const next = series.nextAirDate;
   if (next != null && next + AFTER_AIR_MS > checkedAt) due = Math.min(due, next + AFTER_AIR_MS);
@@ -71,6 +77,13 @@ export function dueSeries(list: AutoDlSeries[], now: number): AutoDlSeries[] {
   return list
     .filter((series) => !limitReached(series) && seriesCheckAt(series, now) <= now)
     .sort((a, b) => seriesCheckAt(a, now) - seriesCheckAt(b, now));
+}
+
+/** The same for a closed Harbor, or `null` when no series is waiting for an episode. */
+export function nextWatchAt(list: AutoDlSeries[], now: number): number | null {
+  const waiting = list.filter((series) => !limitReached(series));
+  if (waiting.length === 0) return null;
+  return Math.min(...waiting.map((series) => seriesCheckAt(series, now, WATCH_INTERVAL_MS)));
 }
 
 /** The due series with an episode that has aired and is not saved yet. */

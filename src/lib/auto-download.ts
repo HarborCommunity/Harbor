@@ -7,6 +7,46 @@ export type AutoDlStop =
   | { kind: "seasonEnd" }
   | { kind: "count"; value: number; from?: number };
 
+/** What the next try of an episode has to know about the ones before. */
+export type AutoDlHistory = {
+  /** Where the file comes from, see `sourceKey`. */
+  source?: string;
+  /** How far the download got. */
+  bytes?: number;
+  /** Tries that brought nothing. */
+  tries?: number;
+  /** The sources of those tries. */
+  bad?: string[];
+  /** It runs with the link from back then. When that is dead, it says nothing about the source. */
+  oldLink?: boolean;
+  /** What an earlier source brought, kept until this one has brought more. */
+  half?: AutoDlHalf;
+};
+
+export type AutoDlHalf = { downloadId: string; source?: string; bytes: number; oldLink?: boolean };
+
+/** A download that was started for a series and has not ended well yet. */
+export type AutoDlStarted = AutoDlHistory & {
+  downloadId: string;
+  key: string;
+  label: string;
+  failed?: boolean;
+  failedAt?: number;
+};
+
+const MAX_TRIES = 3;
+const REST_MS = 24 * 60 * 60 * 1000;
+
+const triedOut = (s: AutoDlStarted) => !!s.failed && (s.tries ?? 0) >= MAX_TRIES;
+
+/** After a few tries that brought nothing an episode rests for a day. */
+export const resting = (s: AutoDlStarted, now: number) =>
+  triedOut(s) && now < (s.failedAt ?? 0) + REST_MS;
+
+/** What the next try starts from. After the rest every source gets another chance. */
+export const nextTry = (s: AutoDlStarted): AutoDlStarted =>
+  triedOut(s) ? { ...s, tries: 0, bad: [] } : s;
+
 export type AutoDlSeries = {
   id: string;
   title: string;
@@ -20,6 +60,7 @@ export type AutoDlSeries = {
   lastGrabbed: string | null;
   grabbedCount: number;
   grabbedKeys: string[];
+  started: AutoDlStarted[];
   nextAirDate: number | null;
   /** The dates after the next one, so a phone can go on telling while Harbor stays closed. */
   laterAirDates: number[];
@@ -55,6 +96,9 @@ function normalize(e: Partial<AutoDlSeries> & { id: string }): AutoDlSeries {
     grabbedCount: typeof e.grabbedCount === "number" ? e.grabbedCount : 0,
     grabbedKeys: Array.isArray(e.grabbedKeys)
       ? e.grabbedKeys.filter((k) => typeof k === "string")
+      : [],
+    started: Array.isArray(e.started)
+      ? e.started.filter((s) => s && typeof s.downloadId === "string" && typeof s.key === "string")
       : [],
     nextAirDate: typeof e.nextAirDate === "number" ? e.nextAirDate : null,
     laterAirDates: Array.isArray(e.laterAirDates)
@@ -109,6 +153,7 @@ export function addAutoDownload(meta: Meta): AutoDlSeries {
     lastGrabbed: null,
     grabbedCount: 0,
     grabbedKeys: [],
+    started: [],
     nextAirDate: null,
     laterAirDates: [],
     airedAt: null,
@@ -120,7 +165,13 @@ export function addAutoDownload(meta: Meta): AutoDlSeries {
   return entry;
 }
 
-export function recordGrab(id: string, key: string, grabbedLabel: string): void {
+export function recordGrab(
+  id: string,
+  key: string,
+  grabbedLabel: string,
+  downloadId: string,
+  history: AutoDlHistory = {},
+): void {
   const next = items.map((i) => {
     if (i.id !== id || i.grabbedKeys.includes(key)) return i;
     return {
@@ -128,9 +179,80 @@ export function recordGrab(id: string, key: string, grabbedLabel: string): void 
       grabbedKeys: [...i.grabbedKeys, key],
       grabbedCount: i.grabbedCount + 1,
       lastGrabbed: grabbedLabel,
+      started: [
+        ...i.started.filter((s) => s.key !== key),
+        { ...history, downloadId, key, label: grabbedLabel },
+      ],
     };
   });
   persist(next);
+}
+
+function afterFailure(s: AutoDlStarted, broke: boolean, received: number): AutoDlStarted {
+  const failed = { ...s, failed: true, failedAt: Date.now() };
+  // Harbor was closed, or some more of the file came: the same source goes on next time.
+  if (!broke || received > (s.bytes ?? 0))
+    return { ...failed, bytes: Math.max(s.bytes ?? 0, received), oldLink: false };
+  if (s.oldLink) return failed;
+  const tries = (s.tries ?? 0) + 1;
+  const bad = s.source ? [...(s.bad ?? []), s.source] : s.bad;
+  if (!s.half) return { ...failed, tries, bad };
+  // Back to the half file that is already there.
+  const { key, label, failedAt } = failed;
+  return { ...s.half, key, label, failed: true, failedAt, tries, bad };
+}
+
+/**
+ * An episode counts from the moment its download starts, and no longer when that download breaks
+ * off, so the next check tries it again. Canceling or deleting a download is a decision and stays.
+ * Returns the downloads that are no longer needed, because another source has brought more.
+ */
+export function settleGrabs(
+  downloads: Array<{ id: string; status: string; receivedBytes?: number }>,
+): string[] {
+  if (!items.some((i) => i.started.length > 0)) return [];
+  const over: string[] = [];
+  const byId = new Map(downloads.map((d) => [d.id, d]));
+  const next = items.map((i) => {
+    let entry = i;
+    for (let s of i.started) {
+      const download = byId.get(s.downloadId);
+      const now = download?.status;
+      const failed = now === "error" || now === "interrupted";
+      const others = entry.started.filter((o) => o !== s);
+      if (s.half && (now === "done" || (download?.receivedBytes ?? 0) > s.half.bytes)) {
+        over.push(s.half.downloadId);
+        s = { ...s, half: undefined };
+        entry = { ...entry, started: [...others, s] };
+      }
+      if (now === "downloading" || now === "paused" || (failed && s.failed)) continue;
+      if (failed) {
+        const after = afterFailure(s, now === "error", download?.receivedBytes ?? 0);
+        if (after.downloadId !== s.downloadId) over.push(s.downloadId);
+        entry = {
+          ...entry,
+          started: [...others, after],
+          grabbedKeys: entry.grabbedKeys.filter((k) => k !== s.key),
+          grabbedCount: Math.max(0, entry.grabbedCount - 1),
+          lastGrabbed: entry.lastGrabbed === s.label ? null : entry.lastGrabbed,
+          waiting: entry.waiting || !resting(after, Date.now()),
+          lastError: "download failed",
+        };
+      } else if (now && s.failed) {
+        // Somebody pressed Retry in the list of downloads.
+        entry = {
+          ...entry,
+          started: others,
+          grabbedKeys: [...entry.grabbedKeys, s.key],
+          grabbedCount: entry.grabbedCount + 1,
+          lastGrabbed: s.label,
+        };
+      } else entry = { ...entry, started: others };
+    }
+    return entry;
+  });
+  if (next.some((entry, at) => entry !== items[at])) persist(next);
+  return over;
 }
 
 export function removeAutoDownload(id: string): void {
@@ -150,14 +272,14 @@ export function toggleAutoDownload(meta: Meta): boolean {
   return true;
 }
 
-function subscribe(fn: () => void): () => void {
+export function subscribeAutoDownload(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
 
 export function useAutoDownload(): AutoDlSeries[] {
   return useSyncExternalStore(
-    subscribe,
+    subscribeAutoDownload,
     () => items,
     () => items,
   );
@@ -165,7 +287,7 @@ export function useAutoDownload(): AutoDlSeries[] {
 
 export function useIsAutoDownloaded(id: string): boolean {
   return useSyncExternalStore(
-    subscribe,
+    subscribeAutoDownload,
     () => isAutoDownloaded(id),
     () => isAutoDownloaded(id),
   );

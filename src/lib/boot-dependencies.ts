@@ -8,7 +8,8 @@ export type BootDependency =
   | "music"
   | "awards"
   | "user-data"
-  | "last-film";
+  | "last-film"
+  | "hidden-run";
 
 export type BootDependencyState = "ok" | "timed-out" | "failed" | "fallback";
 

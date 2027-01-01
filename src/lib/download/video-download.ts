@@ -25,6 +25,8 @@ export function startDownload(
   onProgress: (p: DownloadProgress) => void,
   headers?: Record<string, string>,
   mediaKind?: "audio",
+  /** Nobody started it by hand: it gives up on a quiet source, and goes on only with the same file. */
+  automatic?: { expectedTotal: number | null },
 ): DownloadHandle {
   let finish = (_error: Error | null) => {};
   // Channel events can arrive before the native command releases its writer.
@@ -73,6 +75,8 @@ export function startDownload(
     headers: headers && Object.keys(headers).length > 0 ? headers : null,
     onEvent: channel,
     mediaKind: mediaKind ?? null,
+    automatic: !!automatic,
+    expectedTotal: automatic?.expectedTotal ?? null,
   });
   const promise = command.then(async () => {
     const error = await terminal;

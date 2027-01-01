@@ -155,6 +155,8 @@ import { RemindersRunner } from "@/lib/reminders-runner";
 import { GameDownloadNotificationsRunner } from "@/lib/games/download-notifications-runner";
 import { GameSourceAlertsRunner } from "@/lib/games/source-alerts-runner";
 import { MangaTrackingRunner } from "@/lib/manga-tracking";
+import { afterFirstPaint } from "@/lib/after-first-paint";
+import { useHiddenRun } from "@/lib/auto-download/hidden-run";
 import { RemoteHostMount } from "@/lib/remote/host-mount";
 import { RemoteOpenBridge } from "@/lib/remote/remote-open-bridge";
 import { PlayOnModal } from "@/components/play-on-modal";
@@ -609,21 +611,22 @@ function clampUiScale(scale: number): number {
 function AfterFirstPaint({ children, delayMs = 0 }: { children: ReactNode; delayMs?: number }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    let second = 0;
     let timer = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => {
-        if (delayMs > 0) timer = window.setTimeout(() => setReady(true), delayMs);
-        else setReady(true);
-      });
+    const cancel = afterFirstPaint(() => {
+      if (delayMs > 0) timer = window.setTimeout(() => setReady(true), delayMs);
+      else setReady(true);
     });
     return () => {
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(second);
+      cancel();
       window.clearTimeout(timer);
     };
   }, [delayMs]);
   return ready ? <>{children}</> : null;
+}
+
+/** Nobody is in the room yet, so this computer must not show up as a device to play on. */
+function OnceOpened({ children }: { children: ReactNode }) {
+  return useHiddenRun() ? null : <>{children}</>;
 }
 
 function useIdleEvict(active: boolean, pin = false, keepInactive = true, stacked = false): boolean {
@@ -769,8 +772,10 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                       <SessionRefreshRunner />
                                                       <AddonListRepairRunner />
                                                       <NuvioSyncLoopRunner />
-                                                      <DeviceRoot />
-                                                      <RemoteHostMount />
+                                                      <OnceOpened>
+                                                        <DeviceRoot />
+                                                        <RemoteHostMount />
+                                                      </OnceOpened>
                                                       <RemoteOpenBridge />
                                                     </AfterFirstPaint>
                                                     <AfterFirstPaint delayMs={1500}>
@@ -829,7 +834,9 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                     <UpdateRoot />
                                                     <NewLookRoot />
                                                     <VoyageRoot />
-                                                    <ScreensaverRoot />
+                                                    <OnceOpened>
+                                                      <ScreensaverRoot />
+                                                    </OnceOpened>
                                                   </HarborErrorBoundary>
                                                   <ErrorView />
                                                   <DevErrorTrigger />
@@ -1260,15 +1267,18 @@ function Shell({ onReady }: { onReady?: () => void }) {
   // render before the launch effect enters it. Standard still mounts on exit.
   const bpPicker =
     bigPicture && !!picker && !playbackCoversBigPicture({ player: !!player, picker, stackKinds });
+  // Started unseen: no Home with its trailers and no Big Picture until somebody opens the window.
+  const hiddenRun = useHiddenRun();
   const standardCovered = isTvBuild() && bigPicture && (!picker || bpPicker);
   const skipStandardHome =
-    isTvBuild() &&
-    (bigPicture ||
-      shouldAutoStartBigPicture({
-        autoStart: settings.bigPictureAutoStart,
-        alreadyBooted: bigPictureBootChecked.current,
-        kidProfileActive: kid !== null,
-      }));
+    hiddenRun ||
+    (isTvBuild() &&
+      (bigPicture ||
+        shouldAutoStartBigPicture({
+          autoStart: settings.bigPictureAutoStart,
+          alreadyBooted: bigPictureBootChecked.current,
+          kidProfileActive: kid !== null,
+        })));
   // Big Picture warms its own routes. Loading the Standard screens too
   // spends LG's first idle frames parsing a second set of views.
   useViewPreloader(settings.tmdbKey, skipStandardHome);
@@ -1386,6 +1396,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
   }, []);
 
   useEffect(() => {
+    // It has a fullscreen and a sound, so it waits until somebody is there.
+    if (hiddenRun) return;
     // Autostart is a launch-only decision. Consume the check on the first run
     // whatever the outcome, so turning the setting on later does not drop the
     // user straight into Big Picture.
@@ -1406,7 +1418,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       return;
     }
     enterBigPicture();
-  }, [settings.bigPictureAutoStart, settings.bigPictureDisplay, kid, mobilePreview]);
+  }, [hiddenRun, settings.bigPictureAutoStart, settings.bigPictureDisplay, kid, mobilePreview]);
 
   // The splash runs before settings load: it reads the scale and the autostart from these hints.
   useEffect(() => {

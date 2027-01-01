@@ -76,6 +76,7 @@ fn show_main(app: &AppHandle) -> Result<(), String> {
     window
         .set_focus()
         .map_err(|error| format!("focus Harbor: {error}"))?;
+    crate::auto_download_watch::show_requested(app);
     #[cfg(windows)]
     crate::force_show_foreground(&window);
     Ok(())

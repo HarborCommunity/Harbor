@@ -1,6 +1,6 @@
 import type { AutoDlSeries } from "@/lib/auto-download";
 import type { Meta } from "@/lib/cinemeta";
-import { activeDownloadFor } from "@/lib/download/downloads-store";
+import { downloadsSnapshot } from "@/lib/download/downloads-store";
 import type { PlayEpisode } from "@/lib/view";
 
 type AiredEpisode = {
@@ -48,9 +48,13 @@ export function unairedDates(meta: Meta, count = 4): number[] {
 }
 
 function alreadyDownloaded(metaId: string, season: number, episode: number): boolean {
-  const d = activeDownloadFor(metaId, season, episode);
-  if (!d) return false;
-  return d.status !== "canceled" && d.status !== "error";
+  return downloadsSnapshot().some(
+    (d) =>
+      d.metaId === metaId &&
+      d.season === season &&
+      d.episode === episode &&
+      !["canceled", "error", "interrupted"].includes(d.status),
+  );
 }
 
 export function eligibleEpisodes(

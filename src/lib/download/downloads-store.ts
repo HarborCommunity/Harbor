@@ -483,6 +483,8 @@ function beginDownload(id: string): void {
       });
     },
     requestHeaders.get(id),
+    undefined,
+    item.auto ? { expectedTotal: item.receivedBytes > 0 ? item.totalBytes : null } : undefined,
   );
   handles.set(id, handle);
   const completion = handle.promise
@@ -597,6 +599,37 @@ export async function retryDownload(id: string): Promise<void> {
     throw new Error("This download has changed. Try again.");
   patch(id, { status: "downloading", error: null, bytesPerSec: 0 });
   beginDownload(id);
+}
+
+/**
+ * Goes on with a download that broke off, from a new link to the same file. False when it cannot:
+ * the row is gone, or it is running again.
+ */
+export async function continueDownload(
+  id: string,
+  url: string,
+  headers?: Record<string, string> | null,
+): Promise<boolean> {
+  await completions.get(id);
+  const item = items.get(id);
+  if (!item || item.kind === "ebook" || removing.has(id) || handles.has(id)) return false;
+  if (item.status !== "error" && item.status !== "interrupted") return false;
+  const torrent = localEngineStreamRef(url);
+  const needsHeaders = !!headers && Object.keys(headers).length > 0;
+  if (needsHeaders) requestHeaders.set(id, headers);
+  else requestHeaders.delete(id);
+  sessionSources.add(id);
+  patch(id, {
+    url,
+    torrentInfoHash: torrent?.infoHash ?? null,
+    torrentFileIdx: torrent?.fileIdx ?? null,
+    requiresHeaders: needsHeaders,
+    status: "downloading",
+    error: null,
+    bytesPerSec: 0,
+  });
+  beginDownload(id);
+  return true;
 }
 
 type DownloadFileInfo = { exists: boolean; isFile: boolean; canonicalPath: string | null };

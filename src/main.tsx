@@ -1,3 +1,4 @@
+import { readHiddenRun } from "@/lib/auto-download/hidden-run";
 import "./lib/random-uuid";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { StrictMode, Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
@@ -371,6 +372,10 @@ async function mount() {
     !isAuxWindow && !isRemote
       ? withBootWatchdog("last-film", endFilmOfPageBefore(), LAST_FILM_MS)
       : undefined;
+  const hiddenRunPromise =
+    !isAuxWindow && !isRemote && "__TAURI_INTERNALS__" in window
+      ? withBootWatchdog("hidden-run", readHiddenRun(), 2_000)
+      : undefined;
   const awardsPromise = withBootWatchdog(
     "awards",
     bundledAwardsReady.then(() => startupMarkOnce("boot.awards-done")),
@@ -428,6 +433,7 @@ async function mount() {
     fsScopePromise,
     durablePromise,
     lastFilmPromise,
+    hiddenRunPromise,
   ]);
   if (themes.timedOut || themes.failed) markBootFallback("themes");
   if (locale.timedOut || locale.failed) markBootFallback("locale");
