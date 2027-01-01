@@ -189,11 +189,16 @@ export function EBookWheelMenu({
     const next = !completed;
     setCompleted(next);
     try {
-      await saveEBookTracking(ebook, {
-        status: next ? "COMPLETED" : "PLANNING",
-        progress: next ? (ebook.chapters ?? getEBookTracking(ebook.id).progress) : 0,
-        progressVolumes: next ? (ebook.volumes ?? getEBookTracking(ebook.id).progressVolumes) : 0,
-      });
+      await saveEBookTracking(
+        ebook,
+        next
+          ? {
+              status: "COMPLETED",
+              ...(ebook.chapters != null && { progress: ebook.chapters }),
+              ...(ebook.volumes != null && { progressVolumes: ebook.volumes }),
+            }
+          : { status: "PLANNING", progress: 0, progressVolumes: 0 },
+      );
       emitListToast(next ? t("Marked as read") : t("Marked as unread"));
     } catch {
       emitListToast(t("Saved locally; AniList sync is pending"));

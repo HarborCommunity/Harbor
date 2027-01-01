@@ -91,7 +91,8 @@ export async function pushMalManga(
       num_chapters: number | null;
       my_list_status: { num_chapters_read: number; status?: string | null } | null;
     }>(`/manga/${mangaId}?fields=num_chapters,my_list_status`, { signal: options.signal });
-    if (!cur) return { result: "error", id: null };
+    // An answer that does not say what stands there is not "nothing yet".
+    if (cur?.num_chapters === undefined) return { result: "error", id: null };
     const existing = cur?.my_list_status?.num_chapters_read ?? 0;
     const alreadyCompleted = cur?.my_list_status?.status === "completed";
     const progress = Math.max(existing, chapter);

@@ -142,6 +142,8 @@ export async function pushAnilistManga(
     }>(ENTRY, { id: mediaId }, undefined, false, options.signal);
     const media = cur?.Media;
     if (!media) return { result: "title-miss", id: null };
+    // An answer that does not say what stands there is not "nothing yet".
+    if (media.mediaListEntry === undefined) return { result: "error", id: null };
     const existing = media.mediaListEntry?.progress ?? 0;
     const alreadyCompleted = media.mediaListEntry?.status === "COMPLETED";
     const progress = Math.max(existing, chapter);
