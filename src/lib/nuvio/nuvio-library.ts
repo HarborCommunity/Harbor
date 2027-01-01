@@ -334,7 +334,9 @@ export async function pullNuvioLibrarySnapshot(slot: number): Promise<NuvioLibra
   const pageSize = 100;
   let offset = 0;
   const collected: NuvioLibraryItem[] = [];
-  let rpcSuccess = false;
+  /** Whether the last page came, too. Until then a title that is missing here is not gone. */
+  let isWhole = false;
+  let first: unknown;
 
   try {
     // 1. Get delta cursor before snapshot
@@ -376,21 +378,26 @@ export async function pullNuvioLibrarySnapshot(slot: number): Promise<NuvioLibra
       const rows = (await res.json()) as unknown;
       if (!isCurrentAccount()) return [];
       if (!Array.isArray(rows)) break;
-      rpcSuccess = true;
+      // The same page again would go on for ever.
+      if (offset > 0 && rows.length > 0 && rows[0]?.content_id === first) break;
+      first = rows[0]?.content_id;
 
       for (const row of rows) {
         const item = normalizeLibraryRow(row);
         if (item) collected.push(item);
       }
 
-      if (rows.length < pageSize) break;
+      if (rows.length < pageSize) {
+        isWhole = true;
+        break;
+      }
       offset += pageSize;
     }
 
     if (!isCurrentAccount()) return [];
 
     // 3. Fallback to direct table query if RPC was not successful
-    if (!rpcSuccess) {
+    if (!isWhole) {
       if (!isCurrentAccount()) return [];
       try {
         const tableRes = await nuvioFetch(
@@ -400,13 +407,15 @@ export async function pullNuvioLibrarySnapshot(slot: number): Promise<NuvioLibra
         if (tableRes.ok) {
           const rows = (await tableRes.json()) as unknown;
           if (!isCurrentAccount()) return [];
-          if (Array.isArray(rows)) {
-            collected.length = 0;
+          // An empty table is what somebody sees who may not read it.
+          if (Array.isArray(rows) && rows.length > 0) {
+            // Cut at 500 it only adds to the pages that have come.
+            isWhole = rows.length < 500;
+            if (isWhole) collected.length = 0;
             for (const row of rows) {
               const item = normalizeLibraryRow(row);
               if (item) collected.push(item);
             }
-            rpcSuccess = true;
           }
         }
       } catch (err) {
@@ -417,8 +426,10 @@ export async function pullNuvioLibrarySnapshot(slot: number): Promise<NuvioLibra
     if (!isCurrentAccount()) return [];
 
     // If both failed, do NOT wipe local cache
-    if (!rpcSuccess && collected.length === 0) {
-      return readCachedNuvioLibrary(slot, startingAccountId);
+    if (!isWhole) {
+      const kept = readCachedNuvioLibrary(slot, startingAccountId);
+      if (collected.length === 0) return kept;
+      collected.push(...kept);
     }
 
     // Prune any items that were deleted locally (tombstones or pendingDeletes)
@@ -464,7 +475,7 @@ export async function pullNuvioLibrarySnapshot(slot: number): Promise<NuvioLibra
 
     // Update local cache & notify subscribers if data changed
     setCachedNuvioLibraryIfChanged(slot, sanitized, startingAccountId);
-    if (cursor > 0) writeNuvioCursor(slot, cursor, startingAccountId);
+    if (cursor > 0 && isWhole) writeNuvioCursor(slot, cursor, startingAccountId);
 
     return sanitized;
   } catch (err) {
