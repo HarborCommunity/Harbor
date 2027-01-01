@@ -60,3 +60,11 @@ test("the nav keeps its own sideways moves, and Up still reaches it", () => {
   assert.equal(press("search", "left")[0], "live");
   assert.ok(press("cancel", "up").includes("live"));
 });
+
+test("Up from a row goes past the link beside its title", () => {
+  const link = dom.window.document.getElementById("cancel")!;
+  link.setAttribute("data-bp-row-see-all", "");
+  assert.deepEqual(press("forget", "up").sort(), ["live", "search"]);
+  link.removeAttribute("data-bp-row-see-all");
+  assert.equal(press("forget", "up")[0], "cancel", "a control that is no such link stays a stop");
+});
